@@ -1,8 +1,15 @@
 # ShiroBot.Plugin.RawMsg
 
-Build the plugin with `dotnet build -c Release`. QQ 专属插件：发送 `#rawmsg` 回复这条消息的完整信息（通用 `MessageEvent` 与
-`IQMessageApi.GetMessageAsync` 取回的 QQ 原生 `QIncomingMessage`）。引用某条消息再发 `#rawmsg`
-则查看被引用的那条。结果以合并转发（聊天记录）发送，每 2000 字一个节点；完整内容同时写入插件日志。
+Build the plugin with `dotnet build -c Release`. QQ 专属插件：发送 `#rawmsg` 查看这条消息的原始调试文本；
+引用某条消息再发 `#rawmsg` 则查看被引用的那条。文本由适配器生成，插件不解析或定义 Proto 格式。
+配套 Lagrange 输出 NT Msg 字段号、NtProto 字段名、类型、嵌套内容、未知字段与二进制 HEX，附完整原文 Base64。
+结果以合并转发（聊天记录）发送，每 2000 字一个节点；完整内容同时写入插件日志，合并转发失败时逐段回复。
+
+0.2.0 通过 `IQRawMessageApi` 读取 `string?`，要求 ShiroBot／SDK 1.0.7（QQ Model ABI 1.4.0.0）及实现该接口的适配器。
+配套 Lagrange 优先读取当前实例的消息缓存，未命中时查群聊／私聊历史；临时会话仅支持已缓存消息。
+不再把通用 `MessageEvent`／`QIncomingMessage` 的对象转储当作原始协议消息。
+
+离线验证：`dotnet run --project tests/ContractChecks -c Release`。
 
 In Rider, select `ShiroBot` in the top-right run selector and set the IDE build
 configuration to Debug. Use the same profile for Run or Debug: it starts the managed

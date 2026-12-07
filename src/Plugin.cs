@@ -5,11 +5,11 @@ using ShiroBot.SDK.Core;
 using ShiroBot.SDK.Models;
 using ShiroBot.SDK.Plugin;
 
-[assembly: RequiresShiroBotPackage("shirobot.model.qq", MinimumVersion = "0.9.4")]
+[assembly: RequiresShiroBotPackage("shirobot.model.qq", MinimumVersion = "1.0.7")]
 
 namespace ShiroBot.Plugin.RawMsg;
 
-[BotPlugin("ShiroBot.Plugin.RawMsg", Name = "RawMsg", Version = "0.1.0", Author = "greepar")]
+[BotPlugin("ShiroBot.Plugin.RawMsg", Name = "RawMsg", Version = "0.2.0", Author = "greepar")]
 public sealed class Plugin : PluginBase<PluginConfig>
 {
     private const string Command = "#rawmsg";
@@ -65,39 +65,22 @@ public sealed class Plugin : PluginBase<PluginConfig>
         var targetId = quote?.MessageId ?? message.MessageId;
         var scene = ToScene(message.Channel.Type);
 
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine(quote is null ? "== 本条消息 ==" : $"== 被引用消息 {targetId} ==");
-
-        if (quote is null)
-        {
-            sb.AppendLine("-- MessageEvent（通用模型）--");
-            sb.AppendLine(ObjectDumper.Dump(message));
-        }
-
-        var api = Context.GetAdapterExtension<IQMessageApi>();
-        sb.AppendLine("-- QIncomingMessage（QQ 原生，IQMessageApi.GetMessageAsync）--");
+        var api = Context.GetAdapterExtension<IQRawMessageApi>();
         if (api is null)
+            return "当前适配器未实现 IQRawMessageApi，无法读取原始消息调试信息。";
+        try
         {
-            sb.AppendLine("当前适配器未实现 IQMessageApi");
+            var raw = await api.GetRawMessageAsync(scene, message.Channel.Id, targetId);
+            return raw ?? $"未找到消息 {targetId} 的原始调试信息。";
         }
-        else
+        catch (NotSupportedException ex)
         {
-            try
-            {
-                var native = await api.GetMessageAsync(scene, message.Channel.Id, targetId);
-                sb.AppendLine(native is null ? "未找到该消息" : ObjectDumper.Dump(native));
-            }
-            catch (NotSupportedException)
-            {
-                sb.AppendLine("适配器不支持 GetMessageAsync");
-            }
-            catch (Exception ex)
-            {
-                sb.AppendLine($"获取失败：{ex.GetType().Name}: {ex.Message}");
-            }
+            return $"当前场景不支持读取原始消息：{ex.Message}";
         }
-
-        return sb.ToString().TrimEnd();
+        catch (Exception ex)
+        {
+            return $"获取原始消息失败：{ex.GetType().Name}: {ex.Message}";
+        }
     }
 
     private static QMessageScene ToScene(ChannelType type) => type switch
