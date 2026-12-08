@@ -5,9 +5,11 @@ Build the plugin with `dotnet build -c Release`. QQ 专属插件：发送 `#rawm
 配套 Lagrange 输出 NT Msg 字段号、NtProto 字段名、类型、嵌套内容、未知字段与二进制 HEX，附完整原文 Base64。
 结果以合并转发（聊天记录）发送，每 2000 字一个节点；完整内容同时写入插件日志，合并转发失败时逐段回复。
 
-0.2.0 通过 `IQRawMessageApi` 读取 `string?`，要求 ShiroBot／SDK 1.0.7（QQ Model ABI 1.4.0.0）及实现该接口的适配器。
+0.2.1 优先通过 `IQRawMessageApi` 读取 `string?`，要求 ShiroBot／SDK 1.0.7（QQ Model ABI 1.4.0.0）。
 配套 Lagrange 优先读取当前实例的消息缓存，未命中时查群聊／私聊历史；临时会话仅支持已缓存消息。
-不再把通用 `MessageEvent`／`QIncomingMessage` 的对象转储当作原始协议消息。
+适配器未实现原始接口、没有返回内容或读取失败时，回退显示可获取的消息模型：本条消息的 `MessageEvent`
+以及通过 `IQMessageApi.GetMessageAsync` 获取的 `QIncomingMessage`；引用消息只查询被引用的消息。
+模型转储保留消息段的运行时类型和公开属性，标注为模型信息；消息查询不受支持或失败时会给出对应说明。
 
 离线验证：`dotnet run --project tests/ContractChecks -c Release`。
 

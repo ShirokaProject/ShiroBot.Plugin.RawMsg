@@ -9,5 +9,6 @@
   <ItemGroup>
     <PackageReference Include="ShiroBot.SDK" />
     <Compile Include="../../src/Plugin.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/ObjectDumper.cs" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
