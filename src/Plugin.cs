@@ -9,7 +9,7 @@ using ShiroBot.SDK.Plugin;
 
 namespace ShiroBot.Plugin.RawMsg;
 
-[BotPlugin("ShiroBot.Plugin.RawMsg", Name = "RawMsg", Version = "0.2.1", Author = "greepar")]
+[BotPlugin("ShiroBot.Plugin.RawMsg", Name = "RawMsg", Version = "0.2.2", Author = "greepar")]
 public sealed class Plugin : PluginBase<PluginConfig>
 {
     private const string Command = "#rawmsg";
@@ -18,8 +18,8 @@ public sealed class Plugin : PluginBase<PluginConfig>
     protected override void ConfigureRoutes()
     {
         AllCommands.MapWhen(
-            message => message.Platform == "qq" && message.GetPlainText().Trim() == Command,
-            "#rawmsg（仅 QQ）",
+            message => message.Platform is "qq" or "qq-official" && message.GetPlainText().Trim() == Command,
+            "#rawmsg（QQ / QQ 官方）",
             HandleRawMsgAsync);
     }
 
@@ -31,7 +31,7 @@ public sealed class Plugin : PluginBase<PluginConfig>
         BotLog.Info($"[RawMsg] {message.Channel.Id}/{message.MessageId}\n{report}");
 
         var chunks = Chunk(report, ChunkSize).ToList();
-        var api = Context.GetAdapterExtension<IQMessageApi>();
+        var api = message.Platform == "qq" ? Context.GetAdapterExtension<IQMessageApi>() : null;
         if (api is not null)
         {
             var selfId = message.SelfId ?? "10000";
@@ -60,6 +60,8 @@ public sealed class Plugin : PluginBase<PluginConfig>
 
     private async Task<string> BuildReportAsync(MessageEvent message)
     {
+        if (message.Platform == "qq-official") return await BuildOfficialReportAsync(message);
+
         // 引用了一条消息时，查看被引用的那条；否则查看 #rawmsg 本身。
         var quote = message.GetQuote();
         var targetId = quote?.MessageId ?? message.MessageId;
@@ -114,6 +116,47 @@ public sealed class Plugin : PluginBase<PluginConfig>
             {
                 sb.AppendLine($"获取失败：{ex.GetType().Name}: {ex.Message}");
             }
+        }
+
+        return sb.ToString().TrimEnd();
+    }
+
+    private async Task<string> BuildOfficialReportAsync(MessageEvent message)
+    {
+        var quote = message.GetQuote();
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine(quote is null ? "== 本条消息 ==" : $"== 被引用消息 {quote.MessageId} ==");
+
+        MessageEvent? model = message;
+        if (quote is not null)
+        {
+            model = null;
+            try
+            {
+                model = message.InstanceId is { Length: > 0 } instanceId
+                    ? await Context.Message.GetMessageAsync(new MessageReference(instanceId, message.Channel, quote.MessageId))
+                    : await Context.Message.GetMessageAsync(message.Channel, quote.MessageId);
+                if (model is null) sb.AppendLine("未找到该消息，可能未缓存或缓存已过期");
+            }
+            catch (NotSupportedException)
+            {
+                sb.AppendLine("适配器不支持 GetMessageAsync");
+            }
+            catch (Exception ex)
+            {
+                sb.AppendLine($"获取失败：{ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        if (model is not null)
+        {
+            sb.AppendLine("-- MessageEvent（QQ 官方模型，Raw 保留适配器提供的原始数据）--");
+            sb.AppendLine(ObjectDumper.Dump(model));
+        }
+        else
+        {
+            sb.AppendLine("-- QuoteSegment（可获取的引用信息）--");
+            sb.AppendLine(ObjectDumper.Dump(quote));
         }
 
         return sb.ToString().TrimEnd();

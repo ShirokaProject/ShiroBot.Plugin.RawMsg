@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using ShiroBot.Model.QQ;
 using ShiroBot.Plugin.RawMsg;
 using ShiroBot.SDK.Config;
@@ -10,7 +11,9 @@ await CurrentAndQuotedCommandsFallbackToModels();
 await UnavailableRawMessagesFallbackToModels();
 await ModelLookupFailuresKeepCurrentModel();
 await MissingCapabilityAndForwardFailureRemainReadable();
-Console.WriteLine("RawMsg raw-text priority, current/quoted model fallback, unavailable raw/model queries, polymorphic fields and send fallback checks passed (offline).");
+await OfficialCommandsDumpCurrentAndQuotedModels();
+await OfficialQuoteLookupFailuresKeepReferenceInfo();
+Console.WriteLine("RawMsg raw-text priority, current/quoted model fallback, official message JSON and quoted lookup, polymorphic fields and send fallback checks passed (offline).");
 
 static MessageEvent Command(bool quote = false) => new()
 {
@@ -176,14 +179,122 @@ static async Task MissingCapabilityAndForwardFailureRemainReadable()
     finally { await plugin.OnUnload(); }
 }
 
-static IBotContext CreateContext(IQRawMessageApi? raw, IQMessageApi? forward, List<string>? replies = null)
+static async Task OfficialCommandsDumpCurrentAndQuotedModels()
+{
+    Channel[] channels = [Channel.Group("group-openid"), Channel.Direct("user-openid"),
+        new("channel-id", ChannelType.Thread) { GuildId = "guild-id" },
+        new("guild-dm-id", ChannelType.Other) { GuildId = "guild-id" }];
+    foreach (var channel in channels)
+    foreach (var quote in new[] { false, true })
+    {
+        var raw = new RawApi();
+        var native = new ForwardApi();
+        var replies = new List<string>();
+        var lookups = new List<MessageReference>();
+        var replyTargets = new List<MessageEvent>();
+        var current = Command(quote) with
+        {
+            Platform = "qq-official", InstanceId = "official-secondary", Channel = channel,
+            Raw = JsonSerializer.SerializeToElement(new { id = "42", content = "#rawmsg", official_extra = "current-raw" })
+        };
+        var quoted = current with
+        {
+            MessageId = "41", Sender = new User("quoted-user-openid"),
+            Segments = [new TextSegment("official quoted text"),
+                new ImageSegment("https://example.test/official.png") { ResourceId = "official-resource" }],
+            Raw = JsonSerializer.SerializeToElement(new { id = "41", official_extra = new string('界', 2200) })
+        };
+        var plugin = new Plugin();
+        await plugin.OnLoad(CreateContext(raw, native, replies, reference =>
+        {
+            lookups.Add(reference);
+            return Task.FromResult<MessageEvent?>(quoted);
+        }, replyTargets));
+        try
+        {
+            var subscriber = (IBotEventSubscriber)plugin;
+            await subscriber.OnEventAsync(current);
+            await subscriber.OnEventAsync(current with { Platform = "telegram" });
+            await subscriber.OnEventAsync(current with { Segments = [new TextSegment("#rawmsg extra")] });
+            var report = string.Concat(replies);
+            var expected = quote ? quoted : current;
+            if (!report.StartsWith(quote ? "== 被引用消息 41 ==" : "== 本条消息 ==", StringComparison.Ordinal) ||
+                !report.Contains("-- MessageEvent（QQ 官方模型", StringComparison.Ordinal) ||
+                !report.Contains("Platform: \"qq-official\"", StringComparison.Ordinal) ||
+                !report.Contains($"Raw: {((JsonElement)expected.Raw!).GetRawText()}", StringComparison.Ordinal) ||
+                report.Contains("QIncomingMessage", StringComparison.Ordinal) ||
+                replies.Any(text => text.Length > 2000) || replyTargets.Count != replies.Count ||
+                replyTargets.Any(target => !ReferenceEquals(target, current)))
+                throw new Exception("Official command lost raw JSON, chunk fidelity, reply context or platform/command routing.");
+            if (quote && (!report.Contains("Text: \"official quoted text\"", StringComparison.Ordinal) ||
+                !report.Contains("ResourceId: \"official-resource\"", StringComparison.Ordinal) ||
+                report.Contains("#rawmsg", StringComparison.Ordinal) || replies.Count < 2))
+                throw new Exception("Official quoted command did not preserve the requested model and polymorphic segment fields.");
+            if ((quote && !lookups.SequenceEqual([new MessageReference("official-secondary", channel, "41")])) ||
+                (!quote && lookups.Count != 0) || raw.Targets.Count != 0 || native.Lookups.Count != 0 || native.Messages.Count != 0)
+                throw new Exception("Official command used native QQ APIs or queried the wrong source instance/conversation.");
+        }
+        finally { await plugin.OnUnload(); }
+    }
+}
+
+static async Task OfficialQuoteLookupFailuresKeepReferenceInfo()
+{
+    foreach (var scenario in new[] { "missing", "unsupported", "failed" })
+    {
+        var replies = new List<string>();
+        var lookups = new List<MessageReference>();
+        var command = Command() with
+        {
+            Platform = "qq-official", InstanceId = "official-main", Channel = Channel.Group("group-openid"),
+            Segments = [new QuoteSegment("uncached-message") { Preview = "available quote preview" }, new TextSegment("#rawmsg")],
+            Raw = JsonSerializer.SerializeToElement(new { command_payload = "must-not-appear" })
+        };
+        var plugin = new Plugin();
+        await plugin.OnLoad(CreateContext(null, null, replies, reference =>
+        {
+            lookups.Add(reference);
+            return scenario switch
+            {
+                "unsupported" => throw new NotSupportedException(),
+                "failed" => throw new IOException("fixture official lookup failure"),
+                _ => Task.FromResult<MessageEvent?>(null)
+            };
+        }));
+        try
+        {
+            await ((IBotEventSubscriber)plugin).OnEventAsync(command);
+            var report = string.Concat(replies);
+            var diagnostic = scenario switch
+            {
+                "unsupported" => "适配器不支持 GetMessageAsync",
+                "failed" => "获取失败：IOException: fixture official lookup failure",
+                _ => "未找到该消息，可能未缓存或缓存已过期"
+            };
+            if (!lookups.SequenceEqual([new MessageReference("official-main", command.Channel, "uncached-message")]) ||
+                !report.StartsWith("== 被引用消息 uncached-message ==", StringComparison.Ordinal) ||
+                !report.Contains(diagnostic, StringComparison.Ordinal) ||
+                !report.Contains("Preview: \"available quote preview\"", StringComparison.Ordinal) ||
+                report.Contains("#rawmsg", StringComparison.Ordinal) || report.Contains("must-not-appear", StringComparison.Ordinal) ||
+                report.Contains("MessageEvent {", StringComparison.Ordinal))
+                throw new Exception("Failed official lookup lost reference details or showed the command as the quoted message.");
+        }
+        finally { await plugin.OnUnload(); }
+    }
+}
+
+static IBotContext CreateContext(IQRawMessageApi? raw, IQMessageApi? forward, List<string>? replies = null,
+    Func<MessageReference, Task<MessageEvent?>>? readMessage = null, List<MessageEvent>? replyTargets = null)
 {
     var config = Proxy.Create<IConfigContext>((method, _) => method.Name == "Load"
         ? Activator.CreateInstance(method.GetGenericArguments()[0]) : throw new Exception("Unexpected config operation."));
     var message = Proxy.Create<IMessageContext>((method, args) =>
     {
+        if (method.Name == "GetMessageAsync")
+            return readMessage?.Invoke((MessageReference)args[0]!) ?? throw new Exception("Unexpected model query.");
         if (method.Name != "SendMessageAsync" && method.Name != "ReplyAsync")
             throw new Exception("Unexpected message operation: " + method.Name);
+        if (replyTargets is not null) replyTargets.Add((MessageEvent)args[0]!);
         replies?.Add(args[1] is string text ? text
             : string.Concat(((IReadOnlyList<MessageSegment>)args[1]!).OfType<TextSegment>().Select(s => s.Text)));
         return Task.FromResult(new SentMessage("sent"));
