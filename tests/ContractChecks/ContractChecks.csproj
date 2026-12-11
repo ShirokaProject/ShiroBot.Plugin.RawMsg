@@ -5,10 +5,18 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ShiroBotPluginPackagingEnabled>false</ShiroBotPluginPackagingEnabled>
+    <DefineConstants Condition="'$(RawMsgUseHostModel)' == 'true'">$(DefineConstants);RAWMSG_USE_HOST_MODEL</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="Grpc.Tools" PrivateAssets="All" />
     <PackageReference Include="ShiroBot.SDK" />
+    <Protobuf Include="../../ntproto/nt/options.proto" ProtoRoot="../../ntproto" GrpcServices="None" />
+    <Protobuf Include="../../ntproto/im/msg/OlPushService.proto" ProtoRoot="../../ntproto" GrpcServices="None" />
     <Compile Include="../../src/Plugin.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/ObjectDumper.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/ProtobufViews.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/OriginalMessage.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/RawMessageApi.cs" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

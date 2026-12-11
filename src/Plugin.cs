@@ -9,7 +9,7 @@ using ShiroBot.SDK.Plugin;
 
 namespace ShiroBot.Plugin.RawMsg;
 
-[BotPlugin("ShiroBot.Plugin.RawMsg", Name = "RawMsg", Version = "0.2.2", Author = "greepar")]
+[BotPlugin("ShiroBot.Plugin.RawMsg", Name = "RawMsg", Version = "0.2.3", Author = "greepar")]
 public sealed class Plugin : PluginBase<PluginConfig>
 {
     private const string Command = "#rawmsg";
@@ -30,21 +30,15 @@ public sealed class Plugin : PluginBase<PluginConfig>
         var report = await BuildReportAsync(message);
         BotLog.Info($"[RawMsg] {message.Channel.Id}/{message.MessageId}\n{report}");
 
-        var chunks = Chunk(report, ChunkSize).ToList();
         var api = message.Platform == "qq" ? Context.GetAdapterExtension<IQMessageApi>() : null;
         if (api is not null)
         {
             var selfId = message.SelfId ?? "10000";
-            var nodes = chunks
-                .Select(chunk => new QForwardedMessage(selfId, "RawMsg", [new QOutgoingText(chunk)]))
-                .ToList();
-            var forward = new QOutgoingForward(nodes)
-            {
-                Title = "RawMsg",
-                Summary = $"共 {chunks.Count} 段"
-            };
             try
             {
+                var forward = ProtobufViews.TryCreate(report, out var views)
+                    ? await CreateProtobufForwardAsync(api, message, views)
+                    : CreateTextForward(selfId, report);
                 await api.SendMessageAsync(ToScene(message.Channel.Type), message.Channel.Id, [forward]);
                 return;
             }
@@ -54,8 +48,46 @@ public sealed class Plugin : PluginBase<PluginConfig>
             }
         }
 
-        foreach (var chunk in chunks)
+        foreach (var chunk in Chunk(report, ChunkSize))
             await Context.Message.ReplyAsync(message, chunk);
+    }
+
+    private static QOutgoingForward CreateTextForward(string selfId, string report)
+    {
+        var chunks = Chunk(report, ChunkSize).ToList();
+        var nodes = chunks
+            .Select(chunk => new QForwardedMessage(selfId, "RawMsg", [new QOutgoingText(chunk)]))
+            .ToList();
+        return new QOutgoingForward(nodes)
+        {
+            Title = "RawMsg",
+            Summary = $"共 {chunks.Count} 段"
+        };
+    }
+
+    private static async Task<QOutgoingForward> CreateProtobufForwardAsync(IQMessageApi api, MessageEvent message,
+        IReadOnlyList<ProtobufCard> views)
+    {
+        var selfId = message.SelfId ?? "10000";
+        var targetId = message.GetQuote()?.MessageId ?? message.MessageId;
+        var original = await OriginalMessage.CreateAsync(api, message, targetId);
+        var nodes = new List<QForwardedMessage> { original };
+        nodes.AddRange(views.Select(view => new QForwardedMessage(selfId, "RawMsg",
+            [new QOutgoingForward(Chunk(view.Content, ChunkSize)
+                .Select(chunk => new QForwardedMessage(selfId, "RawMsg", [new QOutgoingText(chunk)]))
+                .ToArray())
+            {
+                Title = view.Title,
+                Summary = view.Footer,
+                Prompt = $"[{view.Title}]",
+                Preview = [$"RawMsg: {view.Content[..Math.Min(view.Content.Length, 100)].ReplaceLineEndings(" ")}"]
+            }])));
+
+        return new QOutgoingForward(nodes)
+        {
+            Title = "RawMsg",
+            Summary = "原始消息 + 3 种 Protobuf 视图"
+        };
     }
 
     private async Task<string> BuildReportAsync(MessageEvent message)
@@ -68,22 +100,18 @@ public sealed class Plugin : PluginBase<PluginConfig>
         var scene = ToScene(message.Channel.Type);
 
         string? rawFailure = null;
-        var rawApi = Context.GetAdapterExtension<IQRawMessageApi>();
-        if (rawApi is not null)
+        try
         {
-            try
-            {
-                var raw = await rawApi.GetRawMessageAsync(scene, message.Channel.Id, targetId);
-                if (!string.IsNullOrWhiteSpace(raw)) return raw;
-            }
-            catch (NotSupportedException)
-            {
-                // 当前场景没有原始数据时，仍可尝试读取消息模型。
-            }
-            catch (Exception ex)
-            {
-                rawFailure = $"获取原始消息失败：{ex.GetType().Name}: {ex.Message}";
-            }
+            var raw = await RawMessageApi.ReadAsync(Context, scene, message.Channel.Id, targetId);
+            if (!string.IsNullOrWhiteSpace(raw)) return raw;
+        }
+        catch (NotSupportedException)
+        {
+            // 当前场景没有原始数据时，仍可尝试读取消息模型。
+        }
+        catch (Exception ex)
+        {
+            rawFailure = $"获取原始消息失败：{ex.GetType().Name}: {ex.Message}";
         }
 
         var sb = new System.Text.StringBuilder();
@@ -171,8 +199,14 @@ public sealed class Plugin : PluginBase<PluginConfig>
 
     private static IEnumerable<string> Chunk(string text, int size)
     {
-        for (var i = 0; i < text.Length; i += size)
-            yield return text.Substring(i, Math.Min(size, text.Length - i));
+        for (var i = 0; i < text.Length;)
+        {
+            var length = Math.Min(size, text.Length - i);
+            if (i + length < text.Length && char.IsHighSurrogate(text[i + length - 1]) && char.IsLowSurrogate(text[i + length]))
+                length--;
+            yield return text.Substring(i, length);
+            i += length;
+        }
     }
 }
 

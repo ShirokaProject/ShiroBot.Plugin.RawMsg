@@ -1,11 +1,22 @@
 # ShiroBot.Plugin.RawMsg
 
-Build the plugin with `dotnet build -c Release`. 支持 QQ（`qq`）和 QQ 官方机器人（`qq-official`）：发送 `#rawmsg` 查看这条消息的原始调试文本；
-引用某条消息再发 `#rawmsg` 则查看被引用的那条。文本由适配器生成，插件不解析或定义 Proto 格式。
-配套 Lagrange 输出 NT Msg 字段号、NtProto 字段名、类型、嵌套内容、未知字段与二进制 HEX，附完整原文 Base64。
-QQ 结果以合并转发（聊天记录）发送，每 2000 字一个节点；完整内容同时写入插件日志，合并转发失败时逐段回复。
+Build the plugin with `dotnet build -c Release`. 支持 QQ（`qq`）和 QQ 官方机器人（`qq-official`）：发送 `#rawmsg` 查看这条消息；
+引用某条消息再发 `#rawmsg` 则查看被引用的那条。
+
+0.2.3 对配套 Lagrange 的 `-- 原始 Msg / Base64 --` 输出，按 NtProto 的 `trpc.msg.olpush.Msg` 协议生成一个包含四条消息的合并转发：
+
+1. 原始消息：保留发送者、时间以及文字、图片、嵌套聊天记录等可展示内容；无法读取时给出说明。
+2. **Protobuf Annotated JSON**：底部 `Annotated PB`，包含协议名、字段号、字段名、类型和字段值。
+3. **Protobuf Decoded JSON**：底部 `Decoded JSON`，使用数字字段号展示嵌套内容。
+4. **Protobuf Raw Hex**：底部 `Raw Hex`，完整原始字节的十六进制。
+
+后三条使用嵌套聊天记录卡片，点击可查看完整内容，每 2000 字拆成一条内层消息，卡片摘要仅预览开头。
+JSON 保留未知字段、同字段的多次出现、64 位整数以及二进制数据；Annotated JSON 同时保留字节的 HEX / Base64 和可读 UTF-8。
+协议文件来自用户提供的 `NtProto (1).7z`，来源和许可证见 `ntproto/NOTICE.md` 和 `ntproto/LICENSE`。
+其他适配器格式或无效 Protobuf 保留原始调试文本的分段合并转发。完整调试文本同时写入插件日志，合并转发失败时逐段回复。
 
 0.2.2 在 `qq` 平台优先通过 `IQRawMessageApi` 读取 `string?`，要求 ShiroBot／SDK 1.0.6（QQ Model ABI 1.4.0.0）。
+插件使用运行时能力探测，因此可直接用公开 SDK 1.0.6 构建；宿主的 QQ Model 包含 `IQRawMessageApi`（ABI 1.4.0.0）时可显示三种 Protobuf 卡片，未提供该接口时使用消息模型回退。
 配套 Lagrange 优先读取当前实例的消息缓存，未命中时查群聊／私聊历史；临时会话仅支持已缓存消息。
 适配器未实现原始接口、没有返回内容或读取失败时，回退显示可获取的消息模型：本条消息的 `MessageEvent`
 以及通过 `IQMessageApi.GetMessageAsync` 获取的 `QIncomingMessage`；引用消息只查询被引用的消息。

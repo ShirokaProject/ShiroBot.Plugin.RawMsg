@@ -1,0 +1,12 @@
+syntax = "proto2";
+
+package nt;
+
+import "google/protobuf/descriptor.proto";
+
+extend google.protobuf.MethodOptions {
+  optional string command = 50001;
+  optional uint32 oidb_command = 50002;
+  optional uint32 oidb_service = 50003;
+  optional bool push = 50004;
+}

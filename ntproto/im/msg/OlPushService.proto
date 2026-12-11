@@ -1,0 +1,2014 @@
+syntax = "proto2";
+
+package trpc.msg.olpush;
+
+import "nt/options.proto";
+
+enum FileClass {
+  FILE_CLASS_UNKNOWN = 0;
+  FILE_CLASS_PICTURE = 1;
+  FILE_CLASS_VIDEO = 2;
+  FILE_CLASS_AUDIO = 3;
+}
+
+enum AudioCodecFormat {
+  AUDIO_CODEC_FORMAT_AMR = 0;
+  AUDIO_CODEC_FORMAT_SILK = 1;
+  AUDIO_CODEC_FORMAT_MP3 = 2;
+  AUDIO_CODEC_FORMAT_AAC = 3;
+}
+
+enum PttVoiceType {
+  PTT_VOICE_TYPE_UNKNOWN = 0;
+  PTT_VOICE_TYPE_INTERCOM = 1;
+  PTT_VOICE_TYPE_SOUND_RECORD = 2;
+  PTT_VOICE_TYPE_VOICE_CHANGE = 3;
+}
+
+enum VoiceChangeType {
+  VOICE_CHANGE_TYPE_NONE = 0;
+  VOICE_CHANGE_TYPE_GIRL = 1;
+  VOICE_CHANGE_TYPE_BOY = 2;
+  VOICE_CHANGE_TYPE_HORRIBLE = 3;
+  VOICE_CHANGE_TYPE_QUICK = 4;
+  VOICE_CHANGE_TYPE_ECHO = 5;
+  VOICE_CHANGE_TYPE_KINDERGARTEN = 6;
+  VOICE_CHANGE_TYPE_BEAST_MACHINE = 7;
+  VOICE_CHANGE_TYPE_OPTIMUS_PRIME = 8;
+  VOICE_CHANGE_TYPE_FLASHING = 9;
+  VOICE_CHANGE_TYPE_STUTTER = 10;
+  VOICE_CHANGE_TYPE_PAPI = 11;
+  VOICE_CHANGE_TYPE_TRAPPED_BEAST = 12;
+  VOICE_CHANGE_TYPE_CATCH_COLD = 13;
+  VOICE_CHANGE_TYPE_OUT_OF_DATE = 14;
+  VOICE_CHANGE_TYPE_MEDAROT = 15;
+  VOICE_CHANGE_TYPE_FAT_GUY = 16;
+}
+
+message Msg {
+  optional RoutingHead routing_head = 1;
+  optional ContentHead content_head = 2;
+  optional MsgBody body = 3;
+  optional PrivateVars private_vars = 4;
+}
+
+message RoutingHead {
+  optional uint64 from_uin = 1;
+  optional bytes from_uid = 2;
+  optional uint32 from_appid = 3;
+  optional uint32 from_instid = 4;
+  optional uint64 to_uin = 5;
+  optional bytes to_uid = 6;
+  optional C2c c2c = 7;
+  optional Group group = 8;
+  optional uint64 from_tiny_id = 9;
+  optional uint64 to_tiny_id = 10;
+  optional Buzz buzz = 11;
+  optional AiChat ai_chat = 12;
+}
+
+message C2c {
+  optional uint32 c2c_type = 1;
+  optional uint32 service_type = 2;
+  optional bytes sig = 3;
+  optional uint64 group_uin = 4;
+  optional uint64 group_code = 5;
+  optional string from_nick = 6;
+  optional string from_phone = 7;
+  optional string to_phone = 8;
+  optional uint32 lock_display = 9;
+  optional uint32 direction_flag = 10;
+  optional uint32 default_value = 11;
+}
+
+message Group {
+  optional uint64 group_code = 1;
+  optional uint32 group_type = 2;
+  optional uint64 group_info_seq = 3;
+  optional bytes group_card = 4;
+  optional uint32 group_card_type = 5;
+  optional uint32 group_level = 6;
+  optional bytes group_name = 7;
+  optional GroupExtKeyDetail ext_group_key_info = 8;
+  optional uint32 flag = 9;
+  optional uint32 default_value = 10;
+}
+
+message Buzz {
+  optional bytes board_id = 1;
+}
+
+message AiChat {
+  optional bytes chat_id = 1;
+  optional uint64 group_code = 2;
+  optional uint64 business_id = 3;
+}
+
+message ContentHead {
+  optional uint64 type = 1;
+  optional uint64 sub_type = 2;
+  optional uint32 c2c_cmd = 3;
+  optional uint64 random = 4;
+  optional uint64 seq = 5;
+  optional uint64 time = 6;
+  optional uint32 pkg_num = 7;
+  optional uint32 pkg_index = 8;
+  optional uint32 div_seq = 9;
+  optional uint32 auto_reply = 10;
+  optional uint64 nt_msg_seq = 11;
+  optional uint64 uid = 12;
+  optional uint32 store_flag = 13;
+  optional uint64 read_seq = 14;
+  optional bytes multitrans_head = 15;
+  optional uint32 folder_type = 16;
+  optional uint64 notify_msg_flag = 17;
+  optional uint32 wseq_c2chead = 28;
+  optional uint64 total_seq = 29;
+  optional bool grouproam_flag = 30;
+  optional uint64 group_cur_msg_seq = 31;
+  optional uint64 unique_id = 32;
+}
+
+message MsgBody {
+  optional RichText rich_text = 1;
+  optional bytes content = 2;
+  optional bytes encrypt_content = 3;
+}
+
+message RichText {
+  optional Attr attr = 1;
+  repeated Elem elems = 2;
+  optional NotOnlineFile not_online_file = 3;
+  optional Ptt ptt = 4;
+  optional TmpPtt tmp_ptt = 5;
+  optional Trans211TmpMsg trans_211_tmp_msg = 6;
+}
+
+message Attr {
+  optional sint32 code_page = 1;
+  optional uint32 time = 2;
+  optional uint32 random = 3;
+  optional uint32 color = 4;
+  optional uint32 size = 5;
+  optional uint32 effect = 6;
+  optional uint32 char_set = 7;
+  optional uint32 pitch_and_family = 8;
+  optional string font_name = 9;
+  optional bytes reserve_data = 10;
+}
+
+message Elem {
+  optional Text text = 1;
+  optional Face face = 2;
+  optional OnlineImage online_image = 3;
+  optional NotOnlineImage not_online_image = 4;
+  optional TransElem trans_elem_info = 5;
+  optional MarketFace market_face = 6;
+  optional ElemFlags elem_flags = 7;
+  optional CustomFace custom_face = 8;
+  optional ElemFlags2 elem_flags2 = 9;
+  optional FunFace fun_face = 10;
+  optional SecretFileMsg secret_file = 11;
+  optional RichMsg rich_msg = 12;
+  optional GroupFile group_file = 13;
+  optional PubGroup pub_group = 14;
+  optional MarketTrans market_trans = 15;
+  optional ExtraInfo extra_info = 16;
+  optional ShakeWindow shake_window = 17;
+  optional PubAccount pub_account = 18;
+  optional VideoFile video_file = 19;
+  optional TipsInfo tips_info = 20;
+  optional AnonymousGroupMsg anon_group_msg = 21;
+  optional QQLiveOld qq_live_old = 22;
+  optional LifeOnlineAccount life_online = 23;
+  optional QQWalletMsg qqwallet_msg = 24;
+  optional CrmElem crm_elem = 25;
+  optional ConferenceTipsInfo conference_tips_info = 26;
+  optional RedBagInfo redbag_info = 27;
+  optional LowVersionTips low_version_tips = 28;
+  optional bytes bankcode_ctrl_info = 29;
+  optional NearByMessageType near_by_msg = 30;
+  optional CustomElem custom_elem = 31;
+  optional LocationInfo location_info = 32;
+  optional PubAccInfo pub_acc_info = 33;
+  optional SmallEmoji small_emoji = 34;
+  optional FSJMessageElem fsj_msg_elem = 35;
+  optional ArkAppElem ark_app = 36;
+  optional GeneralFlags general_flags = 37;
+  optional CustomFace hc_flash_pic = 38;
+  optional DeliverGiftMsg deliver_gift_msg = 39;
+  optional BitAppMsg bitapp_msg = 40;
+  optional OpenQQData open_qq_data = 41;
+  optional ApolloActMsg apollo_msg = 42;
+  optional GroupPubAccountInfo group_pub_acc_info = 43;
+  optional BlessingMessage bless_msg = 44;
+  optional SourceMsg src_msg = 45;
+  optional LolaMsg lola_msg = 46;
+  optional GroupBusinessMsg group_business_msg = 47;
+  optional WorkflowNotifyMsg workflow_notify = 48;
+  optional PatsElem pat_elem = 49;
+  optional GroupPostElem group_post_elem = 50;
+  optional LightAppElem light_app = 51;
+  optional EIMInfo eim_info = 52;
+  optional CommonElem common_elem = 53;
+}
+
+message Text {
+  optional bytes str = 1;
+  optional string link = 2;
+  optional bytes attr_6_buf = 3;
+  optional bytes attr_7_buf = 4;
+  optional bytes buf = 11;
+  optional TextPbReserve pb_reserve = 12;
+}
+
+message Face {
+  optional uint32 index = 1;
+  optional bytes old = 2;
+  optional bytes buf = 11;
+}
+
+message OnlineImage {
+  optional bytes guid = 1;
+  optional bytes file_path = 2;
+  optional bytes old_ver_send_file = 3;
+}
+
+message NotOnlineImage {
+  optional bytes file_path = 1;
+  optional uint32 file_len = 2;
+  optional bytes download_path = 3;
+  optional bytes old_ver_send_file = 4;
+  optional uint32 img_type = 5;
+  optional bytes previews_image = 6;
+  optional bytes pic_md5 = 7;
+  optional uint32 pic_height = 8;
+  optional uint32 pic_width = 9;
+  optional bytes res_id = 10;
+  optional bytes flag = 11;
+  optional string thumb_url = 12;
+  optional uint32 original = 13;
+  optional string big_url = 14;
+  optional string orig_url = 15;
+  optional uint32 biz_type = 16;
+  optional uint32 result = 17;
+  optional uint32 index = 18;
+  optional bytes op_face_buf = 19;
+  optional bool old_pic_md5 = 20;
+  optional uint32 thumb_width = 21;
+  optional uint32 thumb_height = 22;
+  optional uint32 file_id = 23;
+  optional uint32 show_len = 24;
+  optional uint32 download_len = 25;
+  optional string str_400_url = 26;
+  optional uint32 uint32_400_width = 27;
+  optional uint32 uint32_400_height = 28;
+  optional bytes pb_reserve = 29;
+}
+
+message TransElem {
+  optional uint32 elem_type = 1;
+  optional bytes elem_value = 2;
+}
+
+message MarketFace {
+  optional bytes face_name = 1;
+  optional uint32 item_type = 2;
+  optional uint32 face_info = 3;
+  optional bytes face_id = 4;
+  optional uint32 tab_id = 5;
+  optional uint32 sub_type = 6;
+  optional bytes key = 7;
+  optional bytes param = 8;
+  optional uint32 media_type = 9;
+  optional uint32 image_width = 10;
+  optional uint32 image_height = 11;
+  optional bytes mobileparam = 12;
+  optional MarketFacePbReserve pb_reserve = 13;
+}
+
+message ElemFlags {
+  optional bytes flags1 = 1;
+  optional bytes business_data = 2;
+}
+
+message CustomFace {
+  optional bytes guid = 1;
+  optional string file_path = 2;
+  optional string shortcut = 3;
+  optional bytes buffer = 4;
+  optional bytes flag = 5;
+  optional bytes old_data = 6;
+  optional uint32 file_id = 7;
+  optional uint32 server_ip = 8;
+  optional uint32 server_port = 9;
+  optional uint32 file_type = 10;
+  optional bytes signature = 11;
+  optional uint32 useful = 12;
+  optional bytes md5 = 13;
+  optional string thumb_url = 14;
+  optional string big_url = 15;
+  optional string orig_url = 16;
+  optional uint32 biz_type = 17;
+  optional uint32 repeat_index = 18;
+  optional uint32 repeat_image = 19;
+  optional uint32 image_type = 20;
+  optional uint32 index = 21;
+  optional uint32 width = 22;
+  optional uint32 height = 23;
+  optional uint32 source = 24;
+  optional uint32 size = 25;
+  optional uint32 origin = 26;
+  optional uint32 thumb_width = 27;
+  optional uint32 thumb_height = 28;
+  optional uint32 show_len = 29;
+  optional uint32 download_len = 30;
+  optional string str_400_url = 31;
+  optional uint32 uint32_400_width = 32;
+  optional uint32 uint32_400_height = 33;
+  optional ImageResvAttr pb_reserve = 34;
+}
+
+message ElemFlags2 {
+  optional uint32 color_text_id = 1;
+  optional uint64 id = 2;
+  optional uint32 whisper_session_id = 3;
+  optional uint32 ptt_change_bit = 4;
+  optional uint32 vip_status = 5;
+  optional uint32 compatible_id = 6;
+  repeated ElemFlags2Inst insts = 7;
+  optional uint32 cnt = 8;
+  optional ElemFlags2Inst src_inst = 9;
+  optional uint32 longtitude = 10;
+  optional uint32 latitude = 11;
+  optional uint32 custom_font = 12;
+  optional PcSupportDef pc_support_def = 13;
+  optional uint32 crm_flags = 14;
+}
+
+message ElemFlags2Inst {
+  optional uint32 app_id = 1;
+  optional uint32 inst_id = 2;
+}
+
+message PcSupportDef {
+  optional uint32 pc_ptl_begin = 1;
+  optional uint32 pc_ptl_end = 2;
+  optional uint32 mac_ptl_begin = 3;
+  optional uint32 mac_ptl_end = 4;
+  repeated uint32 ptls_support = 5;
+  repeated uint32 ptls_not_support = 6;
+}
+
+message FunFace {
+  optional FunFaceTurntable turntable = 1;
+  optional FunFaceBomb bomb = 2;
+}
+
+message FunFaceTurntable {
+  repeated uint64 uin_list = 1;
+  optional uint64 hit_uin = 2;
+  optional string hit_uin_nick = 3;
+}
+
+message FunFaceBomb {
+  optional bool burst = 1;
+}
+
+message SecretFileMsg {
+  optional bytes file_key = 1;
+  optional uint64 from_uin = 2;
+  optional uint64 to_uin = 3;
+  optional uint32 status = 4;
+  optional uint32 ttl = 5;
+  optional uint32 type = 6;
+  optional uint32 encrypt_prehead_length = 7;
+  optional uint32 encrypt_type = 8;
+  optional bytes encrypt_key = 9;
+  optional uint32 read_times = 10;
+  optional uint32 left_time = 11;
+  optional NotOnlineImage not_online_image = 12;
+  optional ElemFlags2 elem_flags2 = 13;
+  optional uint32 opertype = 14;
+  optional string fromphonenum = 15;
+}
+
+message RichMsg {
+  optional bytes template_1 = 1;
+  optional uint32 service_id = 2;
+  optional bytes resid = 3;
+  optional uint32 rand = 4;
+  optional uint32 seq = 5;
+  optional uint32 flags = 6;
+}
+
+message GroupFile {
+  optional bytes filename = 1;
+  optional uint64 file_size = 2;
+  optional bytes file_id = 3;
+  optional bytes batch_id = 4;
+  optional bytes file_key = 5;
+  optional bytes mark = 6;
+  optional uint64 sequence = 7;
+  optional bytes batch_item_id = 8;
+  optional uint32 feed_msg_time = 9;
+  optional bytes pb_reserve = 10;
+}
+
+message PubGroup {
+  optional bytes nickname = 1;
+  optional uint32 gender = 2;
+  optional uint32 age = 3;
+  optional uint32 distance = 4;
+}
+
+message MarketTrans {
+  optional int32 flag = 1;
+  optional bytes xml = 2;
+  optional bytes resid = 3;
+  optional uint32 ability = 4;
+  optional uint32 min_ability = 5;
+}
+
+message ExtraInfo {
+  optional bytes nick = 1;
+  optional bytes group_card = 2;
+  optional uint32 level = 3;
+  optional uint32 flags = 4;
+  optional uint32 group_mask = 5;
+  optional uint32 tail_id = 6;
+  optional bytes sender_title = 7;
+  optional bytes apns_tips = 8;
+  optional uint64 uin = 9;
+  optional uint32 state_flag = 10;
+  optional uint32 apns_sound_type = 11;
+  optional uint32 new_group_flag = 12;
+}
+
+message ShakeWindow {
+  optional uint32 type = 1;
+  optional uint32 reserve = 2;
+  optional uint64 uin = 3;
+}
+
+message PubAccount {
+  optional bytes buf = 1;
+  optional uint64 pub_account_uin = 2;
+}
+
+message VideoFile {
+  optional bytes file_uuid = 1;
+  optional bytes file_md5 = 2;
+  optional bytes file_name = 3;
+  optional uint32 file_format = 4;
+  optional uint32 file_time = 5;
+  optional uint32 file_size = 6;
+  optional uint32 thumb_width = 7;
+  optional uint32 thumb_height = 8;
+  optional bytes thumb_file_md5 = 9;
+  optional bytes source = 10;
+  optional uint32 thumb_file_size = 11;
+  optional uint32 busi_type = 12;
+  optional uint32 from_chat_type = 13;
+  optional uint32 to_chat_type = 14;
+  optional bool support_progressive = 15;
+  optional uint32 file_width = 16;
+  optional uint32 file_height = 17;
+  optional uint32 sub_busi_type = 18;
+  optional uint32 video_attr = 19;
+  repeated bytes thumb_file_urls = 20;
+  repeated bytes video_file_urls = 21;
+  optional uint32 thumb_download_flag = 22;
+  optional uint32 video_download_flag = 23;
+  optional bytes pb_reserve = 24;
+}
+
+message TipsInfo {
+  optional string text = 1;
+}
+
+message AnonymousGroupMsg {
+  optional uint32 flags = 1;
+  optional bytes anon_id = 2;
+  optional bytes anon_nick = 3;
+  optional uint32 head_portrait = 4;
+  optional uint32 expire_time = 5;
+  optional uint32 bubble_id = 6;
+  optional bytes rank_color = 7;
+}
+
+message QQLiveOld {
+  optional uint32 sub_cmd = 1;
+  optional bytes show_text = 2;
+  optional bytes param = 3;
+  optional bytes introduce = 4;
+}
+
+message LifeOnlineAccount {
+  optional uint64 unique_id = 1;
+  optional uint32 op = 2;
+  optional uint32 show_time = 3;
+  optional uint32 report = 4;
+  optional uint32 ack = 5;
+  optional uint64 bitmap = 6;
+  optional bytes gdt_imp_data = 7;
+  optional bytes gdt_cli_data = 8;
+  optional bytes view_id = 9;
+}
+
+message QQWalletMsg {
+  optional QQWalletAioBody aio_body = 1;
+}
+
+message QQWalletAioBody {
+  optional uint64 senduin = 1;
+  optional QQWalletAioElem sender = 2;
+  optional QQWalletAioElem receiver = 3;
+  optional sint32 channelid = 4;
+  optional sint32 templateid = 5;
+  optional uint32 resend = 6;
+  optional uint32 priority = 7;
+  optional sint32 redtype = 8;
+  optional bytes billno = 9;
+  optional bytes authkey = 10;
+  optional sint32 sessiontype = 11;
+  optional sint32 msgtype = 12;
+  optional sint32 envelopeid = 13;
+  optional bytes name = 14;
+  optional sint32 conftype = 15;
+  optional sint32 from = 16;
+  optional bytes pc_body = 17;
+  optional bytes index = 18;
+  optional uint32 redchannel = 19;
+  repeated uint64 grap_uin = 20;
+  optional bytes pb_reserve = 21;
+}
+
+message QQWalletAioElem {
+  optional uint32 background = 1;
+  optional uint32 icon = 2;
+  optional bytes title = 3;
+  optional bytes subtitle = 4;
+  optional bytes content = 5;
+  optional bytes linkurl = 6;
+  optional bytes blackstripe = 7;
+  optional bytes notice = 8;
+  optional uint32 title_color = 9;
+  optional uint32 subtitle_color = 10;
+  optional bytes actions_priority = 11;
+  optional bytes jump_url = 12;
+  optional bytes native_ios = 13;
+  optional bytes native_android = 14;
+  optional bytes iconurl = 15;
+  optional uint32 content_color = 16;
+  optional uint32 content_bgcolor = 17;
+  optional bytes aio_image_left = 18;
+  optional bytes aio_image_right = 19;
+  optional bytes cft_image = 20;
+  optional bytes pb_reserve = 21;
+}
+
+message CrmElem {
+  optional bytes crm_buf = 1;
+  optional bytes resid = 2;
+  optional uint32 qidian_flag = 3;
+  optional uint32 push_flag = 4;
+  optional uint32 count_flag = 5;
+}
+
+message ConferenceTipsInfo {
+  optional uint32 session_type = 1;
+  optional uint64 session_uin = 2;
+  optional string text = 3;
+}
+
+message RedBagInfo {
+  optional uint32 redbag_type = 1;
+}
+
+message LowVersionTips {
+  optional uint32 business_id = 1;
+  optional uint32 session_type = 2;
+  optional uint64 session_uin = 3;
+  optional uint64 sender_uin = 4;
+  optional string text = 5;
+}
+
+message NearByMessageType {
+  optional uint32 type = 1;
+  optional uint32 identify_type = 2;
+}
+
+message CustomElem {
+  optional bytes desc = 1;
+  optional bytes data = 2;
+  optional int32 type = 3;
+  optional bytes ext = 4;
+  optional bytes sound = 5;
+}
+
+message LocationInfo {
+  optional double longitude = 1;
+  optional double latitude = 2;
+  optional bytes desc = 3;
+}
+
+message PubAccInfo {
+  optional uint32 is_inter_num = 1;
+  optional string template_id = 2;
+  optional string long_msg_url = 3;
+  optional bytes download_key = 4;
+  optional uint32 trigger_type = 5;
+  optional uint32 account_type = 6;
+}
+
+message SmallEmoji {
+  optional uint32 packid_sum = 1;
+  optional uint32 image_type = 2;
+}
+
+message FSJMessageElem {
+  optional uint32 type = 1;
+}
+
+message ArkAppElem {
+  optional string app_name = 1;
+  optional string min_version = 2;
+  optional string xml_template = 3;
+  optional bytes data = 4;
+}
+
+message GeneralFlags {
+  optional uint32 bubble_diy_text_id = 1;
+  optional uint32 group_flag_new = 2;
+  optional uint64 uin = 3;
+  optional bytes rp_id = 4;
+  optional uint32 prp_fold = 5;
+  optional uint32 long_text_flag = 6;
+  optional bytes long_text_resid = 7;
+  optional uint32 group_type = 8;
+  optional uint32 to_uin_flag = 9;
+  optional uint32 glamour_level = 10;
+  optional uint32 member_level = 11;
+  optional uint64 group_rank_seq = 12;
+  optional uint32 olympic_torch = 13;
+  optional bytes babyq_guide_msg_cookie = 14;
+  optional uint32 uin32_expert_flag = 15;
+  optional uint32 bubble_sub_id = 16;
+  optional uint64 pendant_id = 17;
+  optional bytes rp_index = 18;
+  optional GeneralFlagsPbReserve pb_reserve = 19;
+}
+
+message DeliverGiftMsg {
+  optional bytes gray_tip_content = 1;
+  optional uint32 animation_package_id = 2;
+  optional bytes animation_package_url_a = 3;
+  optional bytes animation_package_url_i = 4;
+  optional bytes remind_brief = 5;
+  optional uint32 gift_id = 6;
+  optional uint32 gift_count = 7;
+  optional bytes animation_brief = 8;
+  optional uint64 sender_uin = 9;
+  optional uint64 receiver_uin = 10;
+  optional bytes stmessage_title = 11;
+  optional bytes stmessage_subtitle = 12;
+  optional bytes stmessage_message = 13;
+  optional uint32 stmessage_giftpicid = 14;
+  optional bytes stmessage_comefrom = 15;
+  optional uint32 stmessage_exflag = 16;
+  optional bytes to_all_gift_id = 17;
+  optional bytes comefrom_link = 18;
+  optional bytes pb_reserve = 19;
+  optional bytes receiver_name = 20;
+  optional bytes receiver_pic = 21;
+  optional bytes stmessage_gifturl = 22;
+}
+
+message BitAppMsg {
+  optional bytes buf = 1;
+}
+
+message OpenQQData {
+  optional bytes car_qq_data = 1;
+}
+
+message ApolloActMsg {
+  optional uint32 action_id = 1;
+  optional bytes action_name = 2;
+  optional bytes action_text = 3;
+  optional uint32 flag = 4;
+  optional uint32 peer_uin = 5;
+  optional uint32 sender_ts = 6;
+  optional uint32 peer_ts = 7;
+  optional int32 sender_status = 8;
+  optional int32 peer_status = 9;
+  optional uint32 diytext_id = 10;
+  optional bytes diytext_content = 11;
+  optional bytes input_text = 12;
+  optional bytes pb_reserve = 13;
+}
+
+message GroupPubAccountInfo {
+  optional uint64 pub_account = 1;
+}
+
+message BlessingMessage {
+  optional uint32 type = 1;
+  optional uint32 ex_flag = 2;
+}
+
+message SourceMsg {
+  repeated uint32 orig_seqs = 1;
+  optional uint64 sender_uin = 2;
+  optional uint32 time = 3;
+  optional uint32 flag = 4;
+  repeated Elem elems = 5;
+  optional uint32 type = 6;
+  optional bytes rich_msg = 7;
+  optional SourceMsgPbReserve pb_reserve = 8;
+  optional bytes src_msg = 9;
+  optional uint64 to_uin = 10;
+  optional bytes troop_name = 11;
+}
+
+message LolaMsg {
+  optional bytes resid = 1;
+  optional bytes encode_content = 2;
+  optional bytes long_msg_url = 3;
+  optional bytes download_key = 4;
+}
+
+message GroupBusinessMsg {
+  optional uint32 flags = 1;
+  optional bytes head_url = 2;
+  optional bytes head_clk_url = 3;
+  optional bytes nick = 4;
+  optional bytes nick_color = 5;
+  optional bytes rank = 6;
+  optional bytes rank_color = 7;
+  optional bytes rank_bgcolor = 8;
+}
+
+message WorkflowNotifyMsg {
+  optional bytes ext_msg = 1;
+  optional uint64 create_uin = 2;
+}
+
+message PatsElem {
+  optional uint32 pat_type = 1;
+  optional uint32 pat_count = 2;
+}
+
+message GroupPostElem {
+  optional uint32 trans_type = 1;
+  optional bytes trans_msg = 2;
+}
+
+message LightAppElem {
+  optional bytes data = 1;
+  optional bytes resid = 2;
+}
+
+message EIMInfo {
+  optional uint64 root_id = 1;
+  optional uint32 flag = 2;
+}
+
+message CommonElem {
+  optional uint32 service_type = 1;
+  optional bytes pb_elem = 2;
+  optional uint32 business_type = 3;
+}
+
+message NotOnlineFile {
+  optional uint32 file_type = 1;
+  optional bytes sig = 2;
+  optional bytes file_uuid = 3;
+  optional bytes file_md5 = 4;
+  optional bytes file_name = 5;
+  optional uint64 file_size = 6;
+  optional bytes note = 7;
+  optional uint32 reserved = 8;
+  optional uint32 subcmd = 9;
+  optional uint32 micro_cloud = 10;
+  repeated bytes file_urls = 11;
+  optional uint32 download_flag = 12;
+  optional uint32 danger_evel = 50;
+  optional uint32 life_time = 51;
+  optional uint32 upload_time = 52;
+  optional uint32 abs_file_type = 53;
+  optional uint32 client_type = 54;
+  optional uint32 expire_time = 55;
+  optional bytes pb_reserve = 56;
+  optional string fileidcrc_media = 57;
+}
+
+message Ptt {
+  optional uint32 file_type = 1;
+  optional uint64 src_uin = 2;
+  optional bytes file_uuid = 3;
+  optional bytes file_md5 = 4;
+  optional bytes file_name = 5;
+  optional uint32 file_size = 6;
+  optional bytes reserve = 7;
+  optional uint32 file_id = 8;
+  optional uint32 server_ip = 9;
+  optional uint32 server_port = 10;
+  optional bool valid = 11;
+  optional bytes signature = 12;
+  optional bytes shortcut = 13;
+  optional bytes file_key = 14;
+  optional uint32 magic_ptt_index = 15;
+  optional uint32 voice_switch = 16;
+  optional bytes ptt_url = 17;
+  optional bytes group_file_key = 18;
+  optional uint32 time = 19;
+  optional bytes down_para = 20;
+  optional uint32 format = 29;
+  optional bytes pb_reserve = 30;
+  repeated bytes ptt_urls = 31;
+  optional uint32 download_flag = 32;
+}
+
+message TmpPtt {
+  optional uint32 file_type = 1;
+  optional bytes file_uuid = 2;
+  optional bytes file_md5 = 3;
+  optional bytes file_name = 4;
+  optional uint32 file_size = 5;
+  optional uint32 ptt_times = 6;
+  optional uint32 user_type = 7;
+  optional uint32 ptttrans_flag = 8;
+  optional uint32 busi_type = 9;
+  optional uint64 id = 10;
+  optional bytes pb_reserve = 30;
+  optional bytes ptt_encode_data = 31;
+}
+
+message Trans211TmpMsg {
+  optional bytes body = 1;
+  optional uint32 c2c_cmd = 2;
+}
+
+message PrivateVars {
+  repeated uint32 feature_ids = 1;
+  optional bool is_abstract = 2;
+  optional bool include_events = 3;
+  repeated uint32 abstract_msg_type = 4;
+  optional bool need_replace_by_roammsg = 5;
+  optional bool is_filtered_unread_msg = 6;
+  optional bool new_grp_sys_msg = 7;
+}
+
+message TextPbReserve {
+  optional bytes wording = 1;
+  optional uint64 at_flag = 2;
+  optional uint32 at_type = 3;
+  optional uint64 at_member_uin = 4;
+  optional uint64 at_member_tinyid = 5;
+  optional string at_member_uid = 9;
+  optional uint64 at_member_state = 11;
+  optional TextAtRange range = 13;
+  optional TextExtraInfo ext = 14;
+}
+
+message TextAtRange {
+  optional uint64 begin_pos = 1;
+  optional uint64 end_pos = 2;
+}
+
+message TextExtraInfo {
+  optional string title = 1;
+  optional string desc = 2;
+  optional string icon = 3;
+  optional uint64 flag = 4;
+}
+
+message GeneralFlagsPbReserve {
+  optional uint32 global_group_level = 1;
+  optional uint32 title_id = 4;
+  optional uint32 robot_msg_flag = 5;
+  optional uint64 custom_font = 15;
+  optional uint32 tail_key = 16;
+  optional uint32 doutu_msg_type = 18;
+  optional uint32 custom_featureid = 20;
+  optional uint32 pendant_diy_id = 25;
+  optional uint32 face_id = 30;
+  optional uint32 diy_font_timestamp = 31;
+  optional uint32 req_font_effect_id = 34;
+  optional uint32 aio_sync_to_story_flag = 36;
+  optional uint64 subfont_id = 41;
+  optional uint32 custom_featureids = 43;
+  optional uint32 rich_card_name_ver = 44;
+  optional uint32 vip_type = 51;
+  optional uint32 vip_level = 52;
+  optional uint32 user_bigclub_level = 54;
+  optional uint64 group_mask = 55;
+  optional uint32 nameplate = 56;
+  optional uint32 auto_reply = 57;
+  optional uint32 req_is_bigclub_hidden = 58;
+  optional uint32 group_member_flag_ex2 = 61;
+  optional uint32 troop_pobing_template = 64;
+  optional HudongMark hudong_mark = 65;
+  optional uint32 group_info_flag_ex3 = 66;
+  optional uint32 nameplate_vip_type = 71;
+  optional uint32 gray_name_plate = 72;
+  optional UserVipInfo user_vip_info = 73;
+  optional GroupMsgBusiBuf group_msg_busi_buf = 78;
+  optional uint32 group_info_flag_ex4 = 79;
+  optional uint32 kings_honor_level = 80;
+  optional uint32 group_rich_flag = 81;
+  optional uint32 compound_msg_flag = 85;
+  optional GeneralFlagsTransData trans_data = 86;
+  optional BotMetaData bot_meta_data = 89;
+  optional NtExt nt_ext = 90;
+  optional uint32 is_ice_break_msg = 93;
+  optional uint32 msg_biz_flag = 96;
+  optional GeneralFlagsReaction reaction_info = 97;
+  optional uint64 biz_msg_id = 98;
+  optional uint32 ext_biz_flag = 99;
+  optional MsgIcon msg_icons = 102;
+  optional uint64 msg_push_status = 103;
+  optional uint64 msg_direction = 104;
+  optional AdelieToBotData adelie_to_bot_data = 106;
+  optional uint64 total_seq = 107;
+  optional GeneralFlagsExtReserve ext_reserve_info = 109;
+  optional uint64 unique_id = 116;
+  optional bytes pass_through = 2000;
+}
+
+message UserVipInfo {
+  optional uint32 nameplate_pendant_item_id = 1;
+  optional uint32 diy_font_id = 2;
+  optional uint32 game_nameplate = 3;
+  optional uint32 vip_star_flag = 4;
+  repeated uint32 diy_nameplate_ids = 5;
+  optional uint32 extend_nameplate_id = 6;
+  optional uint32 aio_badge_show_switch = 7;
+}
+
+message GeneralFlagsTransData {
+  optional GeneralFlagsTransDataInner inner = 1;
+}
+
+message GeneralFlagsTransDataInner {
+  optional GeneralFlagsTransDataLeaf inner = 3;
+}
+
+message GeneralFlagsTransDataLeaf {
+  optional bytes data = 3;
+}
+
+message BotMetaData {
+  optional BotMetaExt info = 6;
+}
+
+message NtExt {
+  optional uint64 nt_msg_seq = 1;
+  optional uint64 read_seq = 2;
+}
+
+message AdelieToBotData {
+  optional uint32 bot_msg_type = 1;
+  optional uint64 flag = 2;
+  optional bytes data = 3;
+  optional string text = 7;
+}
+
+message GeneralFlagsReaction {
+  optional uint64 target_msg_seq = 1;
+  optional uint64 reaction_count = 2;
+  optional uint64 reaction_type = 3;
+  optional GeneralFlagsReactionDetail detail = 4;
+}
+
+message GeneralFlagsReactionDetail {
+  optional uint64 reaction_type = 1;
+  optional uint64 reaction_count = 2;
+}
+
+message SourceMsgPbReserve {
+  optional uint64 reply_flag = 1;
+  optional uint64 reply_type = 2;
+  optional uint64 source_msg_unique_id = 3;
+  optional string source_sender_uid = 6;
+  optional string source_receiver_uid = 7;
+  optional uint64 source_msg_seq = 8;
+}
+
+message ImageResvAttr {
+  optional uint64 image_biz_type = 1;
+  optional uint64 customface_type = 2;
+  optional uint64 show_len = 3;
+  optional uint64 download_len = 4;
+  optional string doutu_suppliers = 6;
+  optional bytes c2c_text_summary = 8;
+  optional bytes text_summary = 9;
+  optional uint64 source_type = 10;
+  optional string emoji_web_url = 12;
+  optional uint32 source = 15;
+  optional string ad_emo_jump_url = 18;
+  optional string ad_emo_desc_str = 19;
+  optional ZPlanStickerMessageInfo sticker_info_c2c = 20;
+  optional ZPlanStickerMessageInfo sticker_info = 21;
+  optional string url_path = 30;
+  optional bytes hash = 31;
+  optional uint32 pic_sub_sub_type = 33;
+  optional uint32 emoji_aigc_template_id = 34;
+  optional uint32 pic_elem_extra_type = 35;
+  optional PicElemExtraData pic_elem_extra_data = 36;
+}
+
+message ZPlanStickerMessageInfo {
+  optional uint32 action_id = 1;
+  optional bytes action_name = 2;
+  optional uint32 player_number = 3;
+  optional uint32 action_type = 4;
+  optional uint64 peer_uin = 5;
+  optional bytes reserve_info = 7;
+}
+
+message MarketFacePbReserve {
+  repeated MarketFaceSize sizes = 1;
+  optional uint64 emoji_pack_id = 2;
+  optional string source_name = 3;
+  optional string source_jump_url = 4;
+  optional string source_type_name = 5;
+  optional uint32 start_time = 6;
+  optional uint32 end_time = 7;
+  optional uint32 emoji_type = 8;
+  optional uint32 has_ip_product = 10;
+  optional string back_color = 12;
+  optional string volume_color = 13;
+}
+
+message MarketFaceSize {
+  optional uint64 width = 1;
+  optional uint64 height = 2;
+}
+
+message GroupExtKeyDetail {
+  optional uint64 seq_uint64 = 1;
+  optional uint64 time = 2;
+  optional GroupExtKeyData key = 4;
+  optional uint64 seq = 6;
+  optional uint64 version = 7;
+}
+
+message GroupExtKeyData {
+  optional GroupExtKeyFlag info = 1;
+}
+
+message MsgInfo {
+  repeated MsgInfoBody info_body = 1;
+  optional ExtBizInfo ext_biz_info = 2;
+}
+
+message MsgInfoBody {
+  optional IndexNode index = 1;
+  optional PicInfo pic = 2;
+  optional bool file_exist = 5;
+  optional HashSum hash_sum = 6;
+}
+
+message IndexNode {
+  optional FileInfo info = 1;
+  optional string file_uuid = 2;
+  optional uint32 store_id = 3;
+  optional uint32 upload_time = 4;
+  optional uint32 ttl = 5;
+  optional uint32 sub_type = 6;
+  optional uint32 store_app_id = 7;
+}
+
+message FileInfo {
+  optional uint32 file_size = 1;
+  optional string md5 = 2;
+  optional string sha1 = 3;
+  optional string file_name = 4;
+  optional FileType type = 5;
+  optional uint32 width = 6;
+  optional uint32 height = 7;
+  optional uint32 time = 8;
+  optional uint32 original = 9;
+}
+
+message FileType {
+  optional FileClass type = 1;
+  optional uint32 pic_format = 2;
+  optional uint32 video_format = 3;
+  optional AudioCodecFormat ptt_format = 4;
+}
+
+message PicInfo {
+  optional string url_path = 1;
+  optional PicUrlExtInfo ext = 2;
+  optional string domain = 3;
+}
+
+message PicUrlExtInfo {
+  optional string original_parameter = 1;
+  optional string big_parameter = 2;
+  optional string thumb_parameter = 3;
+}
+
+message HashSum {
+  optional bytes hash = 2;
+}
+
+message ExtBizInfo {
+  optional PicExtBizInfo pic = 1;
+  optional VideoExtBizInfo video = 2;
+  optional PttExtBizInfo ptt = 3;
+  optional ExtBizInfoField4 flash = 4;
+  optional uint32 busi_type = 10;
+}
+
+message PicExtBizInfo {
+  optional uint32 biz_type = 1;
+  optional string text_summary = 2;
+  optional ImageResvAttr c2c_reserve = 11;
+  optional ImageResvAttr troop_reserve = 12;
+  optional uint32 from_scene = 1001;
+  optional uint32 to_scene = 1002;
+  optional uint32 old_file_id = 1003;
+}
+
+message VideoExtBizInfo {
+  optional uint32 from_scene = 1;
+  optional uint32 to_scene = 2;
+  optional bytes pb_reserve = 3;
+}
+
+message PttExtBizInfo {
+  optional uint64 src_uin = 1;
+  optional uint32 ptt_scene = 2;
+  optional PttWaveform waveform = 5;
+  optional bytes reserve = 11;
+  optional bytes pb_reserve = 12;
+  optional PttGeneralFlags general_flags = 13;
+  optional PttVoiceType ptt_type = 3;
+  optional VoiceChangeType change_voice = 4;
+  optional uint32 auto_convert_text = 6;
+}
+
+message PttWaveform {
+  optional uint32 wave_cnt = 1;
+  optional bytes wave_amplitudes = 2;
+}
+
+message ExtBizInfoField4 {
+  optional bytes data = 1;
+}
+
+message CommonElemSvc33 {
+  optional uint32 face_id = 1;
+  optional string text = 2;
+  optional string compat_text = 3;
+}
+
+message CommonElemSvc37 {
+  optional string pack_id = 1;
+  optional string sticker_id = 2;
+  optional uint32 face_id = 3;
+  optional uint32 source_type = 4;
+  optional uint32 sticker_type = 5;
+  optional string result_id = 6;
+  optional string text = 7;
+  optional string surprise_id = 8;
+  optional uint32 random_type = 9;
+  optional uint32 chain_count = 10;
+}
+
+message CommonElemSvc38 {
+  optional ReactionData reaction = 1;
+}
+
+message ReactionData {
+  optional ReactionHead head = 1;
+  repeated ReactionItem items = 2;
+}
+
+message ReactionHead {
+  optional uint64 kind = 1;
+  optional uint64 seq = 2;
+}
+
+message ReactionItem {
+  optional string emoji_id = 1;
+  optional uint32 emoji_type = 2;
+  optional uint32 count = 3;
+  optional bool is_clicked = 4;
+}
+
+message CommonElemSvc45 {
+  optional string content = 1;
+  optional MarkdownTokenInfo token_info = 2;
+  optional MarkdownStyle ext = 3;
+  optional bytes reserved = 4;
+  optional string md_summary = 5;
+  optional uint32 md_ext_type = 6;
+  optional MarkdownFileTransferInfo flash_transfer_info = 7;
+}
+
+message MarkdownStyle {
+  optional bytes main_font_size = 1;
+  optional bytes layout = 2;
+  optional uint32 bubble_type = 3;
+}
+
+message CommonElemSvc46 {
+  optional InlineKeyboard keyboard = 1;
+}
+
+message InlineKeyboard {
+  repeated KeyboardRow rows = 1;
+  optional uint64 bot_appid = 2;
+  optional bytes common_report_data = 6;
+}
+
+message KeyboardRow {
+  repeated KeyboardButton buttons = 1;
+}
+
+message KeyboardButton {
+  optional string id = 1;
+  optional KeyboardRender render_data = 2;
+  optional KeyboardAction action = 3;
+  optional string group_id = 4;
+  optional bytes report_info = 5;
+  optional bytes opaque_data = 6;
+}
+
+message KeyboardRender {
+  optional string label = 1;
+  optional string visited_label = 2;
+  optional uint32 style = 3;
+}
+
+message KeyboardAction {
+  optional uint32 type = 1;
+  optional KeyboardPermission permission = 2;
+  optional string data = 4;
+  optional string unsupport_tips = 5;
+  optional uint32 click_limit = 3;
+  optional bool at_bot_show_channel_list = 6;
+  optional bool reply = 7;
+  optional bool enter = 8;
+  optional uint32 anchor = 9;
+  optional uint64 hide_seconds = 14;
+}
+
+message KeyboardPermission {
+  optional uint32 type = 1;
+  repeated string specify_role_ids = 2;
+  repeated string specify_tinyids = 3;
+}
+
+message CommonElemSvc500 {
+  optional CommonElemSvc500Info info = 2;
+}
+
+message CommonElemSvc500Info {
+  optional uint32 type = 1;
+  optional uint32 biz_id = 2;
+  optional uint32 count = 3;
+  optional uint32 sub_biz_id = 4;
+  repeated CommonElemSvc500Pair pairs = 5;
+  optional string text = 6;
+  optional uint32 flag = 10;
+}
+
+message CommonElemSvc500Pair {
+  optional string name = 1;
+  optional string value = 2;
+}
+
+message GeneralGrayTipInfo {
+  optional uint64 busi_type = 1;
+  optional uint64 busi_id = 2;
+  optional uint32 ctrl_flag = 3;
+  optional uint32 c2c_type = 4;
+  optional uint32 service_type = 5;
+  optional uint64 templ_id = 6;
+  repeated TemplParam templ_param = 7;
+  optional string content = 8;
+  optional uint64 tips_seq_id = 10;
+  optional GrayTipReserve pb_reserve = 100;
+}
+
+message TemplParam {
+  optional string name = 1;
+  optional bytes value = 2;
+}
+
+message GrayTipReserve {
+  optional uint64 value = 6;
+}
+
+message GroupNotifyExtra {
+  optional string uid = 1;
+  optional uint32 kind = 2;
+  optional bytes content = 3;
+}
+
+message HudongMark {
+  repeated uint32 mark_ids = 1;
+  optional uint32 mark_level = 2;
+}
+
+message GroupMsgBusiBuf {
+  optional uint32 busi_flag = 1;
+}
+
+message MsgIcon {
+  optional IconInfo info = 1;
+}
+
+message IconInfo {
+  optional uint32 res_id = 1;
+  optional uint32 expired_time = 2;
+  optional uint32 permission_switch = 3;
+  optional uint32 biz_id = 4;
+}
+
+message GeneralFlagsExtReserve {
+  optional uint32 ext_flag = 1;
+  optional bytes ext_payload = 4;
+}
+
+message BotMetaExt {
+  optional uint32 bot_flag = 1;
+}
+
+message GroupExtKeyFlag {
+  optional uint32 ext_flag = 2;
+}
+
+message MarkdownTokenInfo {
+  optional uint32 token_flag = 1;
+  optional uint64 timestamp = 2;
+  optional bytes token_data = 3;
+  optional uint32 token_version = 4;
+}
+
+message MarkdownFileTransferInfo {
+  optional string fileset_id = 1;
+  optional string name = 2;
+  optional uint64 file_size = 3;
+  optional MarkdownThumbnail thumbnail = 4;
+  optional uint64 expire_time = 6;
+}
+
+message MarkdownThumbnail {
+  optional string id = 1;
+  optional MarkdownThumbnailUrl urls = 2;
+  optional string local_cache_path = 3;
+  optional uint64 file_size = 4;
+}
+
+message MarkdownThumbnailUrl {
+  optional uint32 spec = 1;
+  optional string url = 2;
+}
+
+message PttGeneralFlags {
+  optional PttGeneralFlagsReserve pb_reserve = 19;
+}
+
+message PttGeneralFlagsReserve {
+  optional PttWaveformData pb_ptt_waveform = 53;
+}
+
+message PttWaveformData {
+  optional uint32 wave_cnt = 1;
+  optional bytes wave_amplitudes = 2;
+}
+
+message PicElemExtraData {
+  optional string extra_id = 1;
+  optional string extra_title = 2;
+  optional string extra_desc = 3;
+  optional string extra_url = 4;
+  optional string extra_icon_url = 5;
+  optional uint32 extra_type = 6;
+  optional uint32 display_flag = 7;
+  optional uint32 action_flag = 8;
+  optional string action_url = 9;
+  optional string source_name = 10;
+  optional uint32 biz_type = 11;
+  optional uint32 sub_biz_type = 12;
+  optional string ext_info = 13;
+  optional string template_id = 15;
+  optional uint32 show_flag = 16;
+  optional uint32 clickable_flag = 17;
+  optional uint32 extra_version = 18;
+}
+
+message GroupNotifyContent {
+  optional uint64 notify_type = 1;
+  optional uint64 time = 2;
+  optional uint32 ctrl_flag = 3;
+  optional uint64 group_code = 4;
+  optional GroupNotifyEventParam event_param = 5;
+  optional GroupRecall recall = 11;
+  optional uint64 sub_type = 13;
+  optional string operator_uid = 21;
+  optional GroupNotifyMemberEvent member_event = 24;
+  optional GeneralGrayTipInfo gray_tip = 26;
+  optional GroupMsgMaskChange msg_mask_change = 30;
+  optional GroupEssenceMessage essence_message = 33;
+  optional uint64 seq = 37;
+  optional uint32 notify_busi_type = 39;
+  optional RevertGrayTipsMsgTraceless revert_gray_tips_msg_traceless = 40;
+  optional GroupReaction reaction = 44;
+  optional GroupMemberEventNotify member_event_notify = 47;
+  optional uint64 total_seq = 48;
+  optional uint32 ext_flag = 49;
+  optional uint64 random = 50;
+  optional GroupNotifyExtra extra = 51;
+  optional GroupMemberExtInfoChange member_ext_info_change = 53;
+  optional uint64 notify_time = 54;
+}
+
+message GroupNotifyEventParam {
+  optional string opt_content = 2;
+  optional uint32 event_flag = 3;
+}
+
+message GroupNotifyMemberEvent {
+  optional uint64 event_type = 1;
+  optional uint64 group_code = 4;
+  optional uint64 member_uin = 5;
+  optional string name = 6;
+  optional uint64 time_us = 7;
+  optional uint32 notify_flag = 8;
+  optional uint32 ext_flag = 11;
+  optional uint32 version_flag = 99;
+}
+
+message GroupMsgMaskChange {
+  optional uint32 msg_mask = 9;
+}
+
+message GroupEssenceMessage {
+  optional uint64 group_code = 1;
+  optional uint64 msg_seq = 2;
+  optional uint32 msg_random = 3;
+  optional uint32 set_flag = 4;
+  optional uint64 member_uin = 5;
+  optional uint64 operator_uin = 6;
+  optional uint32 time_stamp = 7;
+  optional uint64 orig_msg_seq = 8;
+  optional string operator_nick_name = 9;
+  optional string member_nick_name = 10;
+  optional uint32 set_sub_flag = 11;
+}
+
+message RevertGrayTipsMsgTraceless {
+  optional string operator_uid = 1;
+  optional uint64 group_code = 3;
+  optional uint64 busi_id = 4;
+  optional uint64 tips_seq_id = 5;
+}
+
+message GroupMemberEventNotify {
+  optional uint64 group_code = 1;
+  optional string target_uid = 3;
+  optional uint32 event_flag = 4;
+}
+
+message GroupMemberExtInfoChange {
+  optional uint32 client_mode = 1;
+  optional GroupExtInfoTarget group_info = 2;
+  optional GroupMemberExtUpdateItem member_item = 3;
+}
+
+message GroupExtInfoTarget {
+  optional uint64 group_code = 1;
+}
+
+message GroupMemberExtUpdateItem {
+  optional uint64 member_uin = 1;
+  optional GroupMemberExtData ext_info = 3;
+}
+
+message GroupMemberExtData {
+  optional uint64 ext_count = 43;
+}
+
+message GroupRecall {
+  optional string operator_uid = 1;
+  repeated GroupRecallMsg recalled_msgs = 3;
+  optional GroupRecallExtra extra = 5;
+  optional uint32 group_type = 6;
+  optional uint64 op_type = 7;
+  optional GroupRecallTips tips = 9;
+}
+
+message GroupRecallMsg {
+  optional uint64 seq = 1;
+  optional uint64 time = 2;
+  optional uint64 random = 3;
+  optional uint64 type = 4;
+  optional uint32 msg_flag = 5;
+  optional string author_uid = 6;
+}
+
+message GroupRecallExtra {
+  optional uint32 extra_type = 1;
+  optional GroupRecallExtraInfo recall_detail = 2;
+  optional string wording = 3;
+}
+
+message GroupRecallExtraInfo {
+  optional uint32 recall_count = 1;
+  optional uint64 recall_time = 2;
+  optional uint32 recall_flag = 3;
+  optional uint32 ext_flag = 4;
+}
+
+message GroupRecallTips {
+  optional uint64 tips_type = 1;
+  optional string wording = 2;
+}
+
+message GroupReaction {
+  optional GroupReactionData data = 1;
+}
+
+message GroupReactionData {
+  optional GroupReactionBody body = 1;
+}
+
+message GroupReactionBody {
+  optional uint64 event_seq = 1;
+  optional GroupReactionTarget target = 2;
+  optional GroupReactionDetail detail = 3;
+}
+
+message GroupReactionTarget {
+  optional uint64 seq = 1;
+  optional uint64 event_version = 2;
+  optional uint64 event_type = 3;
+  optional GroupReactionTargetExt ext = 4;
+}
+
+message GroupReactionTargetExt {
+  optional uint32 ext_type = 1;
+  optional uint64 ext_value = 2;
+}
+
+message GroupReactionDetail {
+  optional string code = 1;
+  optional uint64 reaction_type = 2;
+  optional uint64 count = 3;
+  optional string operator_uid = 4;
+  optional uint64 op_flag = 5;
+}
+
+message GroupMemberIncrease {
+  optional uint64 group_code = 1;
+  optional uint32 member_flag = 2;
+  optional string member_uid = 3;
+  optional uint64 reason_code = 4;
+  optional string operator_uid = 5;
+  optional uint64 increase_type = 6;
+  optional bytes operator_info = 7;
+  optional uint32 join_flag = 8;
+}
+
+message GroupMemberDecrease {
+  optional uint64 group_code = 1;
+  optional uint32 member_flag = 2;
+  optional string member_uid = 3;
+  optional uint64 reason_code = 4;
+  optional GroupMemberDecreaseOperator operator_info = 5;
+}
+
+message GroupMemberDecreaseOperator {
+  optional GroupMemberOperator operator = 1;
+  optional GroupMemberOperatorExt ext = 2;
+}
+
+message GroupMemberOperator {
+  optional string uid = 1;
+  optional uint32 op_type = 2;
+  optional string remark = 3;
+  optional uint32 op_flag = 4;
+}
+
+message GroupMemberOperatorExt {
+  optional uint32 ext_flag = 1;
+}
+
+message GroupJoinRequestNotify {
+  optional uint64 group_code = 1;
+  optional uint32 request_type = 2;
+  optional string member_uid = 3;
+  optional uint32 source_id = 4;
+  optional string comment = 5;
+  optional uint32 join_flag = 6;
+  optional uint32 verify_flag = 8;
+}
+
+message GroupMuteNotify {
+  optional uint64 group_code = 1;
+  optional uint64 sub_type = 2;
+  optional uint32 mute_flag = 3;
+  optional string operator_uid = 4;
+  optional GroupMuteInfo mute_info = 5;
+}
+
+message GroupMuteInfo {
+  optional uint64 time = 1;
+  optional uint32 mute_type = 2;
+  optional GroupMuteTarget target = 3;
+}
+
+message GroupMuteTarget {
+  optional string uid = 1;
+  optional uint64 mute_seconds = 2;
+}
+
+message GroupReadNotify {
+  optional uint64 group_code = 1;
+  optional uint32 read_flag = 2;
+  optional uint64 seq = 3;
+  optional uint64 last_seq = 4;
+  optional uint64 app_id = 5;
+  optional uint64 client_app_id = 6;
+}
+
+message C2cRecallNotify {
+  optional C2cRecallInfo recall = 1;
+  optional uint64 app_id = 2;
+  optional uint64 inst_id = 3;
+  optional uint32 long_message_flag = 4;
+  optional C2cRecallExt ext = 5;
+}
+
+message C2cRecallInfo {
+  optional string from_uid = 1;
+  optional string to_uid = 2;
+  optional uint64 seq = 3;
+  optional uint64 uid = 4;
+  optional uint64 time = 5;
+  optional uint64 random = 6;
+  optional uint32 pkg_num = 7;
+  optional uint32 pkg_index = 8;
+  optional uint32 div_seq = 9;
+  optional uint32 recall_type = 10;
+  optional uint32 msg_flag = 12;
+  optional C2cRecallTips tips = 13;
+  optional uint64 nt_msg_seq = 20;
+}
+
+message C2cRecallTips {
+  optional uint64 tips_type = 1;
+  optional string wording = 2;
+}
+
+message C2cRecallExt {
+  optional uint32 op_type = 1;
+  optional uint32 ext_flag = 2;
+}
+
+message UinPairReadInfo {
+  optional string peer_uid = 1;
+  optional uint32 last_read_time = 2;
+  optional uint32 aio_type = 9;
+  optional uint64 to_tiny_id = 11;
+  optional uint64 last_read_seq = 20;
+  optional uint64 from_tiny_id = 21;
+}
+
+message C2cReadNotify {
+  repeated UinPairReadInfo uin_pair_read_infos = 1;
+}
+
+message AppIdInfo {
+  optional uint64 app_id = 1;
+}
+
+message AppNotifyUser {
+  optional uint64 uin = 1;
+  optional uint32 user_flag = 2;
+}
+
+message AppNotifyContent {
+  optional AppNotifyUser notify_users = 2;
+  optional uint32 online_count = 3;
+  optional uint64 expire_time = 4;
+}
+
+message AppTipNotify {
+  optional uint32 action = 2;
+  optional bytes ext_msg = 3;
+  optional uint32 needed_tip_info_seq = 4;
+  optional uint32 tip_info_type = 5;
+  optional AppNotifyContent app_notify_content = 6;
+}
+
+message AppTipPushBody {
+  optional AppIdInfo app_id = 1;
+  optional uint64 group_code = 2;
+  optional uint32 unread_count = 3;
+  optional AppTipNotify app_tip_notify = 4;
+  optional uint64 time_stamp = 5;
+}
+
+message GroupAppTipPush {
+  optional uint32 sub_cmd = 1;
+  optional AppTipPushBody push_bodies = 2;
+}
+
+message SysTextPushNotify {
+  optional string from_uid = 1;
+  optional string payload = 2;
+}
+
+message InputStatusNotifyItem {
+  optional uint32 status_flag = 1;
+  optional uint32 timeout_second = 2;
+  optional uint64 time = 3;
+  optional uint32 event_type = 4;
+  optional uint32 interval = 5;
+  optional string words = 6;
+}
+
+message InputStatusNotify {
+  optional string from_uid = 1;
+  optional string to_uid = 2;
+  optional InputStatusNotifyItem notify_item = 3;
+}
+
+message SysBinaryPushNotify {
+  optional uint32 notify_type = 1;
+  optional bytes notify_data = 2;
+}
+
+message C2cServicePushExt {
+  optional string ext_key = 1;
+  optional string ext_value = 2;
+  optional string ext_desc = 4;
+}
+
+message C2cServicePushBody {
+  optional uint64 from_uin = 1;
+  optional uint32 biz_type = 2;
+  optional string title = 3;
+  optional string content = 4;
+  optional string summary = 5;
+  optional bytes extra_data = 6;
+  optional string jump_url = 7;
+  optional uint64 time = 8;
+  optional string sender_nick = 9;
+  optional C2cServicePushExt ext_info = 11;
+}
+
+message C2cServicePushNotify {
+  optional uint32 msg_type = 1;
+  optional C2cServicePushBody notify_body = 4;
+}
+
+message GroupSyncMsg {
+  optional uint32 msg_type = 1;
+  optional uint64 msg_seq = 2;
+  optional uint64 group_code = 3;
+  optional string from_uid = 5;
+  optional uint32 group_flag = 19;
+}
+
+message CleanCountMsg {
+  optional string from_uid = 1;
+  optional uint32 clean_flag = 3;
+}
+
+message FriendGroupSyncNotify {
+  optional GroupSyncMsg group_sync_msg = 2;
+  optional CleanCountMsg clean_count_msg = 3;
+}
+
+message ProfileFieldInfo {
+  optional uint32 field_id = 1;
+  optional bytes field_value = 2;
+}
+
+message ModProfile {
+  optional string uid = 1;
+  repeated ProfileFieldInfo profile_infos = 2;
+}
+
+message ModLongNick {
+  optional string uid = 1;
+  optional string long_nick = 2;
+}
+
+message ModCustomFace {
+  optional uint32 face_type = 1;
+  optional string uid = 2;
+  optional uint64 group_code = 3;
+  optional uint64 timestamp = 4;
+}
+
+message ModRichLongNick {
+  optional string uid = 1;
+  optional bytes rich_long_nick = 2;
+}
+
+message DarenBadgeInfo {
+  optional uint32 badge_flag = 1;
+  optional string badge_desc = 3;
+}
+
+message DarenTaskDetail {
+  optional string task_title = 1;
+  optional uint32 task_status = 3;
+  optional string task_icon_url = 5;
+}
+
+message DarenTaskInfo {
+  optional uint32 task_count = 1;
+  optional uint64 task_time = 2;
+  optional DarenTaskDetail task_detail = 3;
+}
+
+message ModFriendDarenNotify {
+  optional uint64 target_uin = 1;
+  optional uint32 login_days = 2;
+  optional uint32 total_days = 3;
+  optional uint32 is_yesterday_login = 4;
+  optional uint32 is_today_login = 5;
+  optional uint64 update_time = 6;
+  optional uint32 daren_level = 7;
+  optional uint64 expire_time = 8;
+  optional uint32 daren_status = 9;
+  optional uint32 notify_type = 10;
+  optional DarenBadgeInfo badge_info = 11;
+  optional string jump_url = 12;
+  optional DarenTaskInfo task_info = 14;
+  optional uint32 show_flag = 15;
+}
+
+message ModFriendExtNotify {
+  optional uint32 ext_type = 1;
+  optional bytes ext_data = 2;
+}
+
+message ModFriendStatusNotify {
+  optional uint32 status_value = 1;
+}
+
+message RelationForwardBody {
+  optional uint32 notify_type = 1;
+  optional uint32 op_type = 2;
+  optional ModProfile mod_profile = 8;
+  optional ModLongNick mod_long_nick = 10;
+  optional ModCustomFace mod_custom_face = 11;
+  optional ModRichLongNick mod_rich_long_nick = 18;
+  optional ModFriendDarenNotify daren_notify = 203;
+  optional ModFriendExtNotify friend_ext_notify = 211;
+  optional ModFriendStatusNotify friend_status_notify = 214;
+}
+
+message RelationSyncNotify {
+  repeated RelationForwardBody mod_infos = 1;
+}
+
+message FriendStatusExt {
+  optional uint64 ext_value = 1;
+}
+
+message FriendStatusNotify {
+  optional uint32 sub_type = 1;
+  optional fixed32 client_ip = 4;
+  optional string nick_name = 6;
+  optional uint32 status_flag = 8;
+  optional FriendStatusExt ext_info = 20;
+}
+
+message DeviceStatusDetail {
+  optional uint32 detail_type = 1;
+}
+
+message DeviceStatusNotify {
+  optional uint32 op_flag = 1;
+  optional DeviceStatusDetail detail = 2;
+  optional uint64 target_uin = 3;
+}
+
+message PushAckInfo {
+  optional string server_ip = 1;
+  optional uint32 server_port = 2;
+  optional PushAckKey key = 3;
+}
+
+message PushAckKey {
+  optional uint64 type = 2;
+  optional uint64 seq = 3;
+  optional uint64 uid = 4;
+  optional uint64 sub_type = 6;
+  optional uint32 ack_flag = 7;
+  optional uint64 from_uin = 8;
+  optional uint32 push_flag = 9;
+}
+
+message MsgNotifyItem {
+  optional uint64 notify_seq = 1;
+  optional MsgNotifyMsgInfo info = 2;
+  optional MsgNotifyAlertInfo alert_info = 3;
+  optional MsgNotifyJumpInfo jump_info = 4;
+  optional bytes recall_info = 5;
+}
+
+message MsgNotifyMsgInfo {
+  optional uint32 msg_type = 1;
+  optional uint32 msg_sub_type = 2;
+  optional uint64 msg_time = 3;
+  optional uint64 msg_seq = 4;
+  optional uint64 msg_random = 5;
+  optional uint64 from_uin = 6;
+  optional uint64 to_uin = 7;
+  optional string from_uid = 8;
+  optional string to_uid = 9;
+  optional uint64 msg_unique_id = 10;
+  optional MsgNotifyC2cInfo c2c_info = 11;
+  optional MsgNotifyGroupInfo group_info = 12;
+  optional MsgNotifyFeeds feeds = 13;
+}
+
+message MsgNotifyC2cInfo {
+  optional uint32 c2c_cmd = 1;
+  optional uint32 c2c_type = 2;
+  optional uint32 service_type = 3;
+  optional uint64 from_tiny_id = 4;
+  optional uint64 to_tiny_id = 5;
+  optional MsgNotifyGameSession pair = 7;
+}
+
+message MsgNotifyGameSession {
+  optional bytes from_role_id = 1;
+  optional bytes to_role_id = 2;
+}
+
+message MsgNotifyGroupInfo {
+  optional uint64 total_seq = 1;
+  optional uint64 group_code = 2;
+}
+
+message MsgNotifyFeeds {
+  optional uint64 channel_id = 1;
+  optional uint64 guild_id = 2;
+  optional uint32 channel_type = 3;
+  optional MsgNotifyFeedInfo feed = 4;
+}
+
+message MsgNotifyFeedInfo {
+  optional bytes feed_id = 1;
+  optional bytes feeds_event_last_id = 2;
+  optional uint64 feeds_event_last_time = 3;
+}
+
+message MsgNotifyAlertInfo {
+  optional bytes alert_content = 1;
+  optional bytes alert_title = 2;
+  optional uint64 badge = 3;
+  optional bytes sound = 4;
+  optional uint32 vibrate = 5;
+  optional uint64 thread_id = 6;
+  optional uint64 collapse_id = 7;
+}
+
+message MsgNotifyJumpInfo {
+  optional uint64 jump_type = 1;
+  optional bytes jump_data = 2;
+}
+
+message MsgPushReq {
+  optional Msg msg = 1;
+  optional uint32 need_ack = 3;
+  optional PushAckInfo ack_info = 4;
+  optional uint32 status = 2;
+  optional uint32 push_notify = 5;
+  optional MsgNotifyItem notify_item = 7;
+}
+
+message MsgPushRsp {}
+
+message SsoPushAckReq {
+  optional PushAckInfo ack_info = 1;
+}
+
+message SsoPushAckRsp {}
+
+service OlPushService {
+  rpc MsgPush(MsgPushReq) returns (MsgPushRsp) {
+    option (nt.command) = "trpc.msg.olpush.OlPushService.MsgPush";
+    option (nt.push) = true;
+  }
+  rpc SsoPushAck(SsoPushAckReq) returns (SsoPushAckRsp) {
+    option (nt.command) = "trpc.msg.olpush.OlPushService.SsoPushAck";
+  }
+}

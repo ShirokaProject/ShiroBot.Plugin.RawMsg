@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
-    <Version>0.2.2</Version>
+    <Version>0.2.3</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <!-- Debug keeps the designer entry point and dependencies for AXAML preview. -->
@@ -13,7 +13,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="Grpc.Tools" PrivateAssets="All" />
     <PackageReference Include="ShiroBot.SDK" />
+    <Protobuf Include="ntproto/nt/options.proto" ProtoRoot="ntproto" GrpcServices="None" />
+    <Protobuf Include="ntproto/im/msg/OlPushService.proto" ProtoRoot="ntproto" GrpcServices="None" />
+    <EmbeddedResource Include="ntproto/LICENSE" LogicalName="NtProto.LICENSE" />
+    <EmbeddedResource Include="ntproto/NOTICE.md" LogicalName="NtProto.NOTICE.md" />
     <Compile Remove="scripts/**/*.cs" />
     <Compile Remove="tests/**/*.cs" />
   </ItemGroup>
