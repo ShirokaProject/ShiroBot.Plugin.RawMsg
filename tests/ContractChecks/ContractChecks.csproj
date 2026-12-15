@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ShiroBotPluginPackagingEnabled>false</ShiroBotPluginPackagingEnabled>
+    <RawMsgUseHostModel Condition="'$(RawMsgUseHostModel)' == ''">true</RawMsgUseHostModel>
     <DefineConstants Condition="'$(RawMsgUseHostModel)' == 'true'">$(DefineConstants);RAWMSG_USE_HOST_MODEL</DefineConstants>
   </PropertyGroup>
   <ItemGroup>

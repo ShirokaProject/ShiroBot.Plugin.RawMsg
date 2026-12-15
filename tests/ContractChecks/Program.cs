@@ -14,14 +14,14 @@ await ModelLookupFailuresKeepCurrentModel();
 await MissingCapabilityAndForwardFailureRemainReadable();
 await OfficialCommandsDumpCurrentAndQuotedModels();
 await OfficialQuoteLookupFailuresKeepReferenceInfo();
-await ProtobufForwardsContainOriginalAndThreeExpandableCards();
+await ProtobufForwardsContainOriginalIncomingSegmentsAndThreeExpandableCards();
 await ProtobufForwardFailuresPreserveRawText();
 await OriginalLookupFailuresNeverShowQuotedCommand();
 ProtobufViewsPreserveWireFieldsAndCompleteContent();
 ProtobufViewsRejectInvalidReports();
 ProtobufViewsKeepPackedAndUnknownWireTypes();
 await TextFallbackKeepsEmojiAtChunkBoundary();
-Console.WriteLine("RawMsg contract checks passed (offline): original message + three expandable Protobuf cards, complete/unknown/repeated fields, current/quoted lookup, model/official fallbacks and send failure.");
+Console.WriteLine("RawMsg contract checks passed (offline): original message + incoming segments + three expandable Protobuf cards, complete/unknown/repeated fields, current/quoted lookup, model/official fallbacks and send failure.");
 
 static MessageEvent Command(bool quote = false) => new()
 {
@@ -321,7 +321,7 @@ static byte[] ProtobufFixture()
 static string ProtobufReport(byte[] payload) => "== QQ 原始 Protobuf 消息 41 ==\nScene: Group; Peer: 100\n" +
     "trpc.msg.olpush.Msg { ... }\n-- 原始 Msg / Base64 --\n" + Convert.ToBase64String(payload);
 
-static async Task ProtobufForwardsContainOriginalAndThreeExpandableCards()
+static async Task ProtobufForwardsContainOriginalIncomingSegmentsAndThreeExpandableCards()
 {
     foreach (var quote in new[] { false, true })
     foreach (var scene in new[] { QMessageScene.Group, QMessageScene.Friend, QMessageScene.Temp })
@@ -333,7 +333,8 @@ static async Task ProtobufForwardsContainOriginalAndThreeExpandableCards()
             PeerId = "100", MessageId = id, SenderId = "456", Time = time,
             Group = new QGroup { GroupId = "100" }, GroupMember = new QGroupMember { GroupId = "100", UserId = "456", Card = "original sender" },
             Segments = [new QIncomingText("original message " + id), new QIncomingImage("image", "https://example.test/image.png")
-                { Summary = "[原图]", SubType = "sticker" }, new QIncomingForward("source-forward") { Title = "source chat", Summary = "source footer" }]
+                { Summary = "[原图]", SubType = "sticker" }, new QIncomingForward("source-forward") { Title = "source chat", Summary = "source footer" },
+                .. Enumerable.Range(0, 55).Select(i => new QIncomingText($"incoming segment {i}"))]
         }) };
         var command = Command(quote) with { Channel = new Channel("100", scene switch
         {
@@ -346,8 +347,10 @@ static async Task ProtobufForwardsContainOriginalAndThreeExpandableCards()
             await ((IBotEventSubscriber)plugin).OnEventAsync(command);
             var target = quote ? "41" : "42";
             var forward = api.Messages.Single();
-            if (forward.Messages.Count != 4 || !raw.Targets.SequenceEqual([target]) || !api.Lookups.SequenceEqual([target]))
-                throw new Exception("The Protobuf forward must contain exactly the requested original message followed by three cards.");
+            if (forward.Summary is not null)
+                throw new Exception("The outer Protobuf forward must use the adapter's default summary.");
+            if (forward.Messages.Count != 5 || !raw.Targets.SequenceEqual([target]) || !api.Lookups.SequenceEqual([target]))
+                throw new Exception("Expected the requested original message, the incoming segments card and three Protobuf cards from one lookup.");
             var original = forward.Messages[0];
             if (original.UserId != "456" || original.SenderName != "original sender" || original.Time != time ||
                 original.Segments[0] is not QOutgoingText { Text: var sourceText } || sourceText != "original message " + target ||
@@ -359,12 +362,25 @@ static async Task ProtobufForwardsContainOriginalAndThreeExpandableCards()
                 source.Messages.Single().Segments.Single() is not QOutgoingText { Text: "nested original" } ||
                 !api.ForwardLookups.SequenceEqual(["source-forward"]))
                 throw new Exception("The first node failed to preserve the original nested chat history.");
+            var incoming = (QOutgoingForward)forward.Messages[1].Segments.Single();
+            var incomingText = string.Concat(incoming.Messages.SelectMany(m => m.Segments).Cast<QOutgoingText>().Select(t => t.Text)).ReplaceLineEndings("\n");
+            if (incoming.Title != "原始 Incoming Segments" || incoming.Summary != "QIncomingSegment" ||
+                !incomingText.Contains($"[0] QIncomingText {{\n  Text: \"original message {target}\"", StringComparison.Ordinal) ||
+                !incomingText.Contains("ResourceId: \"image\"", StringComparison.Ordinal) ||
+                !incomingText.Contains("TempUrl: \"https://example.test/image.png\"", StringComparison.Ordinal) ||
+                !incomingText.Contains("ForwardId: \"source-forward\"", StringComparison.Ordinal) ||
+                !incomingText.Contains("[57] QIncomingText", StringComparison.Ordinal) ||
+                !incomingText.Contains("incoming segment 54", StringComparison.Ordinal) ||
+                incomingText.Contains("#rawmsg", StringComparison.Ordinal) ||
+                incoming.Messages.Count < 2 ||
+                incoming.Messages.Any(m => m.Segments.Cast<QOutgoingText>().Any(t => t.Text.Length > 2000)))
+                throw new Exception("The second node did not preserve the incoming types, fields, target or complete segment order.");
             string[] titles = ["Protobuf Annotated JSON", "Protobuf Decoded JSON", "Protobuf Raw Hex"];
             string[] footers = ["Annotated PB", "Decoded JSON", "Raw Hex"];
             if (!ProtobufViews.TryCreate(raw.Result!, out var views)) throw new Exception("Protobuf fixture could not be decoded.");
             for (var i = 0; i < 3; i++)
             {
-                var node = forward.Messages[i + 1];
+                var node = forward.Messages[i + 2];
                 var card = node.Segments.Single() as QOutgoingForward ?? throw new Exception("A Protobuf card is not expandable chat history.");
                 var content = string.Concat(card.Messages.SelectMany(m => m.Segments).Cast<QOutgoingText>().Select(t => t.Text));
                 if (node.UserId != "999" || card.Title != titles[i] || card.Summary != footers[i] ||
@@ -477,9 +493,16 @@ static async Task OriginalLookupFailuresNeverShowQuotedCommand()
         {
             await ((IBotEventSubscriber)plugin).OnEventAsync(Command(quote: true));
             var forward = api.Messages.Single();
-            if (forward.Messages.Count != 4 || forward.Messages[0].Segments.Single() is not QOutgoingText { Text: var text } ||
+            if (forward.Messages.Count != 5 || forward.Messages[0].Segments.Single() is not QOutgoingText { Text: var text } ||
                 !text.Contains("41", StringComparison.Ordinal) || text.Contains("#rawmsg", StringComparison.Ordinal))
                 throw new Exception("Unavailable original content hid the cards or displayed the quote command as its source.");
+            var incoming = (QOutgoingForward)forward.Messages[1].Segments.Single();
+            if (incoming.Title != "原始 Incoming Segments" ||
+                incoming.Messages.Single().Segments.Single() is not QOutgoingText { Text: var diagnostic } ||
+                !diagnostic.Contains("无法显示", StringComparison.Ordinal) || diagnostic.Contains("#rawmsg", StringComparison.Ordinal) ||
+                !api.Lookups.SequenceEqual(["41"]))
+                throw new Exception("Missing model needs a diagnostic in the second card, with no second lookup or command substitution.");
+
         }
         finally { await plugin.OnUnload(); }
     }

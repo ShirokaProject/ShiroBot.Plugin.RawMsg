@@ -70,25 +70,38 @@ public sealed class Plugin : PluginBase<PluginConfig>
     {
         var selfId = message.SelfId ?? "10000";
         var targetId = message.GetQuote()?.MessageId ?? message.MessageId;
-        var original = await OriginalMessage.CreateAsync(api, message, targetId);
-        var nodes = new List<QForwardedMessage> { original };
-        nodes.AddRange(views.Select(view => new QForwardedMessage(selfId, "RawMsg",
-            [new QOutgoingForward(Chunk(view.Content, ChunkSize)
-                .Select(chunk => new QForwardedMessage(selfId, "RawMsg", [new QOutgoingText(chunk)]))
-                .ToArray())
-            {
-                Title = view.Title,
-                Summary = view.Footer,
-                Prompt = $"[{view.Title}]",
-                Preview = [$"RawMsg: {view.Content[..Math.Min(view.Content.Length, 100)].ReplaceLineEndings(" ")}"]
-            }])));
+        var (original, incomingSegments) = await OriginalMessage.CreateAsync(api, message, targetId);
+        var nodes = new List<QForwardedMessage>
+        {
+            original,
+            CreateDetailCard(selfId, "原始 Incoming Segments", "QIncomingSegment", FormatIncomingSegments(incomingSegments))
+        };
+        nodes.AddRange(views.Select(view => CreateDetailCard(selfId, view.Title, view.Footer, view.Content)));
 
         return new QOutgoingForward(nodes)
         {
-            Title = "RawMsg",
-            Summary = "原始消息 + 3 种 Protobuf 视图"
+            Title = "RawMsg"
         };
     }
+
+    private static string FormatIncomingSegments(IReadOnlyList<QIncomingSegment>? segments) => segments switch
+    {
+        null => "适配器未返回这条消息的 QQ 入站模型，无法显示原始消息段。",
+        { Count: 0 } => "[]",
+        _ => string.Join("\n\n", segments.Select((segment, index) => $"[{index}] {ObjectDumper.Dump(segment)}"))
+    };
+
+    private static QForwardedMessage CreateDetailCard(string selfId, string title, string footer, string content) =>
+        new(selfId, "RawMsg",
+            [new QOutgoingForward(Chunk(content, ChunkSize)
+                .Select(chunk => new QForwardedMessage(selfId, "RawMsg", [new QOutgoingText(chunk)]))
+                .ToArray())
+            {
+                Title = title,
+                Summary = footer,
+                Prompt = $"[{title}]",
+                Preview = [$"RawMsg: {Chunk(content, 100).FirstOrDefault()?.ReplaceLineEndings(" ")}"]
+            }]);
 
     private async Task<string> BuildReportAsync(MessageEvent message)
     {

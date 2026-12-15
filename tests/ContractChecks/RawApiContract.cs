@@ -1,6 +1,6 @@
 #if !RAWMSG_USE_HOST_MODEL
-// Model the optional host contract while compiling tests against the public SDK,
-// which predates it. This fixture is never compiled into the plugin.
+// Opt-in fixture for testing an old SDK package without the optional host contract.
+// This fixture is never compiled into the plugin.
 namespace ShiroBot.Model.QQ;
 
 public interface IQRawMessageApi

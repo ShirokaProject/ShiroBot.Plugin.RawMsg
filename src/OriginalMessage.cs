@@ -7,8 +7,10 @@ namespace ShiroBot.Plugin.RawMsg;
 
 internal static class OriginalMessage
 {
-    internal static async Task<QForwardedMessage> CreateAsync(IQMessageApi api, MessageEvent command, string targetId)
+    internal static async Task<(QForwardedMessage Original, IReadOnlyList<QIncomingSegment>? IncomingSegments)> CreateAsync(
+        IQMessageApi api, MessageEvent command, string targetId)
     {
+        IReadOnlyList<QIncomingSegment>? incomingSegments = null;
         try
         {
             var scene = command.Channel.Type switch
@@ -19,14 +21,15 @@ internal static class OriginalMessage
             };
             if (await api.GetMessageAsync(scene, command.Channel.Id, targetId) is { } model)
             {
+                incomingSegments = model.Segments;
                 var name = model switch
                 {
                     QGroupMessage group => group.GroupMember.DisplayName,
                     QFriendMessage friend => friend.Friend.Nickname ?? model.SenderId,
                     _ => model.SenderId
                 };
-                return new QForwardedMessage(model.SenderId, name,
-                    await ConvertSegmentsAsync(api, model.Segments, new HashSet<string>())) { Time = model.Time };
+                return (new QForwardedMessage(model.SenderId, name,
+                    await ConvertSegmentsAsync(api, incomingSegments, new HashSet<string>())) { Time = model.Time }, incomingSegments);
             }
         }
         catch (Exception ex)
@@ -36,8 +39,8 @@ internal static class OriginalMessage
 
         // Quoted commands must never display the command itself as the source message.
         var text = command.GetQuote() is null ? command.GetPlainText() : $"无法读取原始消息 {targetId} 的内容";
-        return new QForwardedMessage(command.GetQuote() is null ? command.Sender.Id : command.SelfId ?? "10000",
-            "原始消息", [new QOutgoingText(text)]);
+        return (new QForwardedMessage(command.GetQuote() is null ? command.Sender.Id : command.SelfId ?? "10000",
+            "原始消息", [new QOutgoingText(text)]), incomingSegments);
     }
 
     private static async Task<IReadOnlyList<QOutgoingSegment>> ConvertSegmentsAsync(IQMessageApi api,
