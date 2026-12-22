@@ -333,7 +333,8 @@ static async Task ProtobufForwardsContainOriginalIncomingSegmentsAndThreeExpanda
             PeerId = "100", MessageId = id, SenderId = "456", Time = time,
             Group = new QGroup { GroupId = "100" }, GroupMember = new QGroupMember { GroupId = "100", UserId = "456", Card = "original sender" },
             Segments = [new QIncomingText("original message " + id), new QIncomingImage("image", "https://example.test/image.png")
-                { Summary = "[原图]", SubType = "sticker" }, new QIncomingForward("source-forward") { Title = "source chat", Summary = "source footer" },
+                { Summary = "[原图]", SubType = "sticker" }, new QIncomingForward("source-forward") { Title = "source chat", Summary = "source footer",
+                    Preview = quote ? ["custom preview"] : [] },
                 .. Enumerable.Range(0, 55).Select(i => new QIncomingText($"incoming segment {i}"))]
         }) };
         var command = Command(quote) with { Channel = new Channel("100", scene switch
@@ -358,6 +359,7 @@ static async Task ProtobufForwardsContainOriginalIncomingSegmentsAndThreeExpanda
                 throw new Exception("The first node lost original sender, timestamp, text or image.");
             var source = (QOutgoingForward)original.Segments[2];
             if (source.Title != "source chat" || source.Summary != "source footer" ||
+                (quote ? source.Preview is not ["custom preview"] : source.Preview is not null) ||
                 source.Messages.Single().SenderName != "nested sender" ||
                 source.Messages.Single().Segments.Single() is not QOutgoingText { Text: "nested original" } ||
                 !api.ForwardLookups.SequenceEqual(["source-forward"]))

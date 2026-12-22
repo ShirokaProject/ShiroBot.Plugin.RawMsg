@@ -12,6 +12,9 @@ Build the plugin with `dotnet build -c Release`. 支持 QQ（`qq`）和 QQ 官�
 5. **Protobuf Raw Hex**：底部 `Raw Hex`，完整原始字节的十六进制。
 
 原始消息下方的四条使用嵌套聊天记录卡片，点击可查看完整内容，每 2000 字拆成一条内层消息，卡片摘要仅预览开头。
+
+使用配套 Lagrange 适配器时，打开 RawMsg 后最多再展开 3 层原聊天记录。更深的记录显示“聊天记录已达嵌套上限”，不再读取或上传其中的媒体。配套 Lagrange 将各层记录按文件名放进同一个转发包，一次提交。
+
 JSON 保留未知字段、同字段的多次出现、64 位整数以及二进制数据；Annotated JSON 同时保留字节的 HEX / Base64 和可读 UTF-8。
 协议文件来自用户提供的 `NtProto (1).7z`，来源和许可证见 `ntproto/NOTICE.md` 和 `ntproto/LICENSE`。
 其他适配器格式或无效 Protobuf 保留原始调试文本的分段合并转发。完整调试文本同时写入插件日志，合并转发失败时逐段回复。

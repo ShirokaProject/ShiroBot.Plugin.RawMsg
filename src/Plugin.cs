@@ -9,7 +9,7 @@ using ShiroBot.SDK.Plugin;
 
 namespace ShiroBot.Plugin.RawMsg;
 
-[BotPlugin("ShiroBot.Plugin.RawMsg", Name = "RawMsg", Version = "0.2.4", Author = "greepar")]
+[BotPlugin("ShiroBot.Plugin.RawMsg", Name = "RawMsg", Version = "0.2.5", Author = "greepar")]
 public sealed class Plugin : PluginBase<PluginConfig>
 {
     private const string Command = "#rawmsg";

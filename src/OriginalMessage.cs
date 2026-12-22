@@ -81,6 +81,8 @@ internal static class OriginalMessage
     private static async Task<QOutgoingSegment> ConvertForwardAsync(IQMessageApi api, QIncomingForward forward,
         HashSet<string> visiting)
     {
+        if (string.IsNullOrWhiteSpace(forward.ForwardId))
+            return new QOutgoingText("[聊天记录缺少资源引用]");
         if (visiting.Count >= 8 || !visiting.Add(forward.ForwardId))
             return new QOutgoingText("[聊天记录嵌套过深或循环引用]");
         try
@@ -91,7 +93,13 @@ internal static class OriginalMessage
             foreach (var message in messages)
                 nodes.Add(new QForwardedMessage("10000", message.SenderName ?? "原始消息",
                     await ConvertSegmentsAsync(api, message.Segments, visiting)) { Time = message.Time });
-            return new QOutgoingForward(nodes) { Title = forward.Title, Preview = forward.Preview, Summary = forward.Summary };
+            return new QOutgoingForward(nodes)
+            {
+                Title = forward.Title,
+                // Incoming forwards default to []. Only null asks the adapter to generate preview rows.
+                Preview = forward.Preview is { Count: > 0 } ? forward.Preview : null,
+                Summary = forward.Summary
+            };
         }
         catch (Exception ex)
         {
