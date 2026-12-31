@@ -103,7 +103,7 @@ internal static class OriginalMessage
         }
         catch (Exception ex)
         {
-            BotLog.Info($"[RawMsg] 原始聊天记录读取失败：{ex.GetType().Name}: {ex.Message}");
+            BotLog.Info($"[RawMsg] 原始聊天记录读取失败：{ex}");
             return new QOutgoingText("[聊天记录内容不可用]");
         }
         finally { visiting.Remove(forward.ForwardId); }

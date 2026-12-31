@@ -10,7 +10,7 @@ using ShiroBot.SDK.Plugin;
 
 namespace ShiroBot.Plugin.RawMsg;
 
-[BotPlugin("ShiroBot.Plugin.RawMsg", Name = "RawMsg", Version = "0.2.5", Author = "greepar")]
+[BotPlugin("ShiroBot.Plugin.RawMsg", Name = "RawMsg", Version = "0.2.6", Author = "greepar")]
 public sealed class Plugin : PluginBase<PluginConfig>
 {
     private const string Command = "#rawmsg";
@@ -205,6 +205,13 @@ public sealed class Plugin : PluginBase<PluginConfig>
         var report = await BuildReportAsync(message, targetId, offset);
         BotLog.Info($"[RawMsg] {message.Channel.Id}/{targetId}\n{report}");
 
+        if (message.Platform == "qq-official")
+        {
+            foreach (var chunk in Chunk(report, ChunkSize))
+                await Context.Message.ReplyAsync(message, chunk);
+            return;
+        }
+
         if (api is not null)
         {
             var selfId = message.SelfId ?? "10000";
@@ -218,12 +225,11 @@ public sealed class Plugin : PluginBase<PluginConfig>
             }
             catch (Exception ex)
             {
-                BotLog.Info($"[RawMsg] 合并转发发送失败，改为逐段回复：{ex.GetType().Name}: {ex.Message}");
+                BotLog.Info($"[RawMsg] 合并转发发送失败：{ex.GetType().Name}: {ex.Message}");
             }
         }
 
-        foreach (var chunk in Chunk(report, ChunkSize))
-            await Context.Message.ReplyAsync(message, chunk);
+        await Context.Message.ReplyAsync(message, "发送失败");
     }
 
     private static QOutgoingForward CreateTextForward(string selfId, string report)
