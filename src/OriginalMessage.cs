@@ -37,9 +37,9 @@ internal static class OriginalMessage
             BotLog.Info($"[RawMsg] 原始消息展示失败：{ex.GetType().Name}: {ex.Message}");
         }
 
-        // Quoted commands must never display the command itself as the source message.
-        var text = command.GetQuote() is null ? command.GetPlainText() : $"无法读取原始消息 {targetId} 的内容";
-        return (new QForwardedMessage(command.GetQuote() is null ? command.Sender.Id : command.SelfId ?? "10000",
+        var current = targetId == command.MessageId;
+        var text = current ? command.GetPlainText() : $"无法读取原始消息 {targetId} 的内容";
+        return (new QForwardedMessage(current ? command.Sender.Id : command.SelfId ?? "10000",
             "原始消息", [new QOutgoingText(text)]), incomingSegments);
     }
 

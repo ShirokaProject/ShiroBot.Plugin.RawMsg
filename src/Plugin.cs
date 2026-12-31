@@ -1,3 +1,4 @@
+using System.Globalization;
 using ShiroBot.Model.QQ;
 using ShiroBot.SDK.Abstractions;
 using ShiroBot.SDK.Config;
@@ -15,29 +16,202 @@ public sealed class Plugin : PluginBase<PluginConfig>
     private const string Command = "#rawmsg";
     private const int ChunkSize = 2000;
 
+    private readonly record struct Conversation(string Platform, string? Instance, string? Self, ChannelType Type, string Id)
+    {
+        public static Conversation From(MessageEvent message) =>
+            new(message.Platform, message.InstanceId, message.SelfId, message.Channel.Type, message.Channel.Id);
+    }
+
+    private sealed class Capture(int count)
+    {
+        public int Remaining = count;
+        public string? PromptId;
+        public long ExpiresAt = long.MaxValue;
+        public readonly HashSet<string> Seen = [];
+    }
+
+    private readonly Dictionary<Conversation, Capture> _captures = [];
+
+    protected override Task OnUnloadAsync()
+    {
+        lock (_captures) _captures.Clear();
+        return Task.CompletedTask;
+    }
+
     protected override void ConfigureRoutes()
     {
         AllCommands.MapWhen(
-            message => message.Platform is "qq" or "qq-official" && message.GetPlainText().Trim() == Command,
-            "#rawmsg（QQ / QQ 官方）",
+            message => Settings.Enabled && message.Platform is "qq" or "qq-official" && ParseOffset(message.GetPlainText()) is not null,
+            "#rawmsg [±N]（不引用时正数等待新消息）",
             HandleRawMsgAsync);
+        Events.Map<MessageEvent>(ObserveAsync);
+    }
+
+    private async Task StartCaptureAsync(MessageEvent message, int count)
+    {
+        var key = Conversation.From(message);
+        var capture = new Capture(count);
+        lock (_captures)
+        {
+            foreach (var entry in _captures.Where(x => x.Value.ExpiresAt <= Environment.TickCount64).ToArray())
+                _captures.Remove(entry.Key);
+            _captures[key] = capture;
+        }
+
+        try
+        {
+            var target = count == 1 ? "下一条" : $"接下来的第 {count} 条";
+            var prompt = await Context.Message.ReplyAsync(message, $"等待本会话{target}消息（5 分钟内，忽略本机器人和 RawMsg 命令）。");
+            lock (_captures)
+            {
+                capture.PromptId = prompt.MessageId ?? "";
+                capture.ExpiresAt = Environment.TickCount64 + 300_000;
+            }
+        }
+        catch
+        {
+            lock (_captures)
+                if (_captures.GetValueOrDefault(key) == capture) _captures.Remove(key);
+            throw;
+        }
+    }
+
+    private async Task ObserveAsync(MessageEvent message)
+    {
+        if (message.Sender.Id == message.SelfId) return;
+        var key = Conversation.From(message);
+        lock (_captures)
+        {
+            if (!_captures.TryGetValue(key, out var capture)) return;
+            if (!Settings.Enabled || capture.ExpiresAt <= Environment.TickCount64)
+            {
+                _captures.Remove(key);
+                return;
+            }
+            // 发送提示期间不计数。群聊可能在提示发送后才收到较早消息的事件。
+            if (capture.PromptId is null || capture.PromptId == message.MessageId ||
+                ParseOffset(message.GetPlainText()) is not null) return;
+            if (message.Platform == "qq" && message.Channel.Type == ChannelType.Group &&
+                ulong.TryParse(capture.PromptId, out var prompt) &&
+                ulong.TryParse(message.MessageId, out var id) && id <= prompt) return;
+            if (!capture.Seen.Add(message.MessageId) || --capture.Remaining > 0) return;
+            _captures.Remove(key);
+        }
+
+        // 即使新消息本身带引用，也展示新消息。
+        var api = message.Platform == "qq" ? Context.GetAdapterExtension<IQMessageApi>() : null;
+        await SendReportAsync(message, message.MessageId, 0, api);
+    }
+
+    private static int? ParseOffset(string text)
+    {
+        text = text.Trim();
+        if (text == Command) return 0;
+        if (!text.StartsWith(Command, StringComparison.Ordinal) || !char.IsWhiteSpace(text[Command.Length]))
+            return null;
+        var arg = text[Command.Length..].Trim();
+        return int.TryParse(arg, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : null;
+    }
+
+    private static string DescribeOffset(int offset) =>
+        $"向{(offset < 0 ? "前" : "后")}第 {Math.Abs(offset)} 条";
+
+    private static async Task<string?> FindRelativeAsync(IQMessageApi api, QMessageScene scene,
+        string peerId, ulong anchor, ulong commandId, int offset)
+    {
+        // Lagrange 的游标是包含在内的结束序号。只查命令之前的历史，按实际消息计数。
+        const ulong size = 20;
+        var forward = offset > 0;
+        var remaining = Math.Abs(offset);
+        var cursor = anchor;
+        for (var page = 0; page < 10; page++)
+        {
+            if (forward ? cursor >= commandId - 1 : cursor <= 1) break;
+            var count = Math.Min(size, forward ? commandId - 1 - cursor : cursor - 1);
+            var end = forward ? cursor + count : cursor - 1;
+            var (messages, _) = await api.GetHistoryMessagesAsync(scene, peerId,
+                end.ToString(CultureInfo.InvariantCulture), (int)count);
+            var ids = new SortedSet<ulong>();
+            foreach (var item in messages)
+                if (item.PeerId == peerId &&
+                    ulong.TryParse(item.MessageId, NumberStyles.None, CultureInfo.InvariantCulture, out var id) &&
+                    id > end - count && id <= end)
+                    ids.Add(id);
+
+            foreach (var id in forward ? ids.AsEnumerable() : ids.Reverse())
+                if (--remaining == 0) return id.ToString(CultureInfo.InvariantCulture);
+
+            cursor = forward ? end : end - count + 1;
+        }
+        return null;
     }
 
     private async Task HandleRawMsgAsync(MessageEvent message)
     {
         if (!Settings.Enabled) return;
+        message.MarkHandled();
 
-        var report = await BuildReportAsync(message);
-        BotLog.Info($"[RawMsg] {message.Channel.Id}/{message.MessageId}\n{report}");
+        if (ParseOffset(message.GetPlainText()) is not int offset) return;
+        if (offset is < -100 or > 100)
+        {
+            await Context.Message.ReplyAsync(message, "偏移范围为 -100 到 +100，例如 #rawmsg -1 或 #rawmsg +1。");
+            return;
+        }
 
         var api = message.Platform == "qq" ? Context.GetAdapterExtension<IQMessageApi>() : null;
+        var targetId = message.GetQuote()?.MessageId ?? message.MessageId;
+        if (offset != 0)
+        {
+            if (offset > 0 && message.GetQuote() is null)
+            {
+                await StartCaptureAsync(message, offset);
+                return;
+            }
+            var scene = ToScene(message.Channel.Type);
+            if (api is null || scene == QMessageScene.Temp ||
+                !ulong.TryParse(targetId, NumberStyles.None, CultureInfo.InvariantCulture, out var anchor) || anchor == 0 ||
+                !ulong.TryParse(message.MessageId, NumberStyles.None, CultureInfo.InvariantCulture, out var commandId) ||
+                anchor > commandId)
+            {
+                await Context.Message.ReplyAsync(message, "仅支持按数字消息序号查询 QQ 群聊和好友历史。");
+                return;
+            }
+
+            string? relativeId;
+            try
+            {
+                relativeId = await FindRelativeAsync(api, scene, message.Channel.Id, anchor, commandId, offset);
+            }
+            catch (Exception ex)
+            {
+                BotLog.Info($"[RawMsg] 历史查询失败：{ex.GetType().Name}: {ex.Message}");
+                await Context.Message.ReplyAsync(message, ex is NotSupportedException
+                    ? "适配器不支持查询消息历史。" : "查询消息历史失败，请稍后重试。");
+                return;
+            }
+            if (relativeId is null)
+            {
+                await Context.Message.ReplyAsync(message, $"在可查历史中未找到消息 {targetId} {DescribeOffset(offset)}。");
+                return;
+            }
+            targetId = relativeId;
+        }
+
+        await SendReportAsync(message, targetId, offset, api);
+    }
+
+    private async Task SendReportAsync(MessageEvent message, string targetId, int offset, IQMessageApi? api)
+    {
+        var report = await BuildReportAsync(message, targetId, offset);
+        BotLog.Info($"[RawMsg] {message.Channel.Id}/{targetId}\n{report}");
+
         if (api is not null)
         {
             var selfId = message.SelfId ?? "10000";
             try
             {
                 var forward = ProtobufViews.TryCreate(report, out var views)
-                    ? await CreateProtobufForwardAsync(api, message, views)
+                    ? await CreateProtobufForwardAsync(api, message, targetId, views)
                     : CreateTextForward(selfId, report);
                 await api.SendMessageAsync(ToScene(message.Channel.Type), message.Channel.Id, [forward]);
                 return;
@@ -66,10 +240,9 @@ public sealed class Plugin : PluginBase<PluginConfig>
     }
 
     private static async Task<QOutgoingForward> CreateProtobufForwardAsync(IQMessageApi api, MessageEvent message,
-        IReadOnlyList<ProtobufCard> views)
+        string targetId, IReadOnlyList<ProtobufCard> views)
     {
         var selfId = message.SelfId ?? "10000";
-        var targetId = message.GetQuote()?.MessageId ?? message.MessageId;
         var (original, incomingSegments) = await OriginalMessage.CreateAsync(api, message, targetId);
         var nodes = new List<QForwardedMessage>
         {
@@ -103,13 +276,11 @@ public sealed class Plugin : PluginBase<PluginConfig>
                 Preview = [$"RawMsg: {Chunk(content, 100).FirstOrDefault()?.ReplaceLineEndings(" ")}"]
             }]);
 
-    private async Task<string> BuildReportAsync(MessageEvent message)
+    private async Task<string> BuildReportAsync(MessageEvent message, string targetId, int offset)
     {
-        if (message.Platform == "qq-official") return await BuildOfficialReportAsync(message);
+        if (message.Platform == "qq-official") return await BuildOfficialReportAsync(message, targetId);
 
-        // 引用了一条消息时，查看被引用的那条；否则查看 #rawmsg 本身。
-        var quote = message.GetQuote();
-        var targetId = quote?.MessageId ?? message.MessageId;
+        var current = targetId == message.MessageId;
         var scene = ToScene(message.Channel.Type);
 
         string? rawFailure = null;
@@ -128,9 +299,10 @@ public sealed class Plugin : PluginBase<PluginConfig>
         }
 
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine(quote is null ? "== 本条消息 ==" : $"== 被引用消息 {targetId} ==");
+        sb.AppendLine(offset != 0 ? $"== {DescribeOffset(offset)}消息 {targetId} ==" :
+            current ? "== 本条消息 ==" : $"== 被引用消息 {targetId} ==");
         if (rawFailure is not null) sb.AppendLine(rawFailure);
-        if (quote is null)
+        if (current)
         {
             sb.AppendLine("-- MessageEvent（通用模型）--");
             sb.AppendLine(ObjectDumper.Dump(message));
@@ -162,9 +334,9 @@ public sealed class Plugin : PluginBase<PluginConfig>
         return sb.ToString().TrimEnd();
     }
 
-    private async Task<string> BuildOfficialReportAsync(MessageEvent message)
+    private async Task<string> BuildOfficialReportAsync(MessageEvent message, string targetId)
     {
-        var quote = message.GetQuote();
+        var quote = targetId == message.MessageId ? null : message.GetQuote();
         var sb = new System.Text.StringBuilder();
         sb.AppendLine(quote is null ? "== 本条消息 ==" : $"== 被引用消息 {quote.MessageId} ==");
 

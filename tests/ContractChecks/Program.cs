@@ -8,6 +8,8 @@ using ShiroBot.SDK.Plugin;
 using Google.Protobuf;
 
 await CurrentAndQuotedCommandsUseRawApi();
+await RelativeCommandsSelectHistory();
+await LiveCaptureCountsAfterPrompt();
 await CurrentAndQuotedCommandsFallbackToModels();
 await UnavailableRawMessagesFallbackToModels();
 await ModelLookupFailuresKeepCurrentModel();
@@ -52,6 +54,98 @@ static async Task CurrentAndQuotedCommandsUseRawApi()
                 report != RawApi.DebugText)
                 throw new Exception("RawMsg changed the adapter debug text or exceeded chunk boundaries.");
         }
+    }
+    finally { await plugin.OnUnload(); }
+}
+
+static async Task RelativeCommandsSelectHistory()
+{
+    var raw = new RawApi { Result = ProtobufReport(ProtobufFixture()) };
+    var api = new ForwardApi();
+    var replies = new List<string>();
+    var plugin = new Plugin();
+    await plugin.OnLoad(CreateContext(raw, api, replies));
+    try
+    {
+        var subscriber = (IBotEventSubscriber)plugin;
+        async Task Send(string arg, string? anchor) => await subscriber.OnEventAsync(Command() with
+        {
+            MessageId = "90",
+            Segments = anchor is null ? [new TextSegment("#rawmsg " + arg)]
+                : [new QuoteSegment(anchor), new TextSegment("#rawmsg " + arg)]
+        });
+
+        await Send("-1", "42");
+        await Send("1", "42");
+        await Send("+1", "42");
+        await Send("+2", "42");
+        await Send("-2", "42");
+        await Send("-1", null);
+        string[] expected = ["40", "45", "45", "75", "12", "75"];
+        if (!raw.Targets.SequenceEqual(expected) || !api.Lookups.SequenceEqual(expected) ||
+            api.Messages.Count != expected.Length || replies.Count != 0)
+            throw new Exception("Relative command selected inconsistent raw or original messages.");
+
+        await Send("+1", "75");
+        await Send("-1", "1");
+        await Send("-101", "42");
+        await Send("+1", "invalid");
+        if (replies.Count != 4 || !raw.Targets.SequenceEqual(expected))
+            throw new Exception("Invalid or missing relative target fell back to another message.");
+    }
+    finally { await plugin.OnUnload(); }
+}
+
+static async Task LiveCaptureCountsAfterPrompt()
+{
+    var raw = new RawApi { Result = ProtobufReport(ProtobufFixture()) };
+    var api = new ForwardApi();
+    var replies = new List<string>();
+    var plugin = new Plugin();
+    var prompt = new TaskCompletionSource<SentMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+    await plugin.OnLoad(CreateContext(raw, api, replies, sendReply: () => prompt.Task));
+    try
+    {
+        var subscriber = (IBotEventSubscriber)plugin;
+        MessageEvent Incoming(string id, string text) => Command() with
+        {
+            MessageId = id, Segments = [new TextSegment(text)]
+        };
+
+        var starting = subscriber.OnEventAsync(Incoming("42", "#rawmsg +2"));
+        await subscriber.OnEventAsync(Incoming("50", "before acknowledgement"));
+        prompt.SetResult(new SentMessage("44"));
+        await starting;
+        if (replies.Count != 1 || !replies[0].Contains("第 2 条"))
+            throw new Exception("Missing capture acknowledgement.");
+        await subscriber.OnEventAsync(Incoming("43", "delayed"));
+        await subscriber.OnEventAsync(Incoming("44", "prompt"));
+        await subscriber.OnEventAsync(Incoming("45", "bot") with { Sender = new User("999") });
+        await subscriber.OnEventAsync(Incoming("46", "other group") with { Channel = Channel.Group("101") });
+        await subscriber.OnEventAsync(Incoming("47", "other instance") with { InstanceId = "other" });
+        await subscriber.OnEventAsync(Incoming("48", "first"));
+        await subscriber.OnEventAsync(Incoming("48", "duplicate"));
+        await subscriber.OnEventAsync(Incoming("49", "") with
+        {
+            Sender = new User("456"), Segments = [new QuoteSegment("31"), new TextSegment("second")]
+        });
+        await subscriber.OnEventAsync(Incoming("51", "after capture"));
+        if (!raw.Targets.SequenceEqual(["49"]) || !api.Lookups.SequenceEqual(["49"]) || api.Messages.Count != 1)
+            throw new Exception("Capture must report the Nth new message itself exactly once.");
+
+        await subscriber.OnEventAsync(Incoming("52", "#rawmsg 3"));
+        await subscriber.OnEventAsync(Incoming("53", "#rawmsg 1"));
+        await subscriber.OnEventAsync(Incoming("54", "") with { Segments = [] });
+        if (!raw.Targets.SequenceEqual(["49", "54"]) || replies.Count != 3)
+            throw new Exception("Replacement capture did not select the next non-text message.");
+
+        await subscriber.OnEventAsync(Incoming("55", "#rawmsg 1") with { Platform = "qq-official" });
+        await subscriber.OnEventAsync(Incoming("56", "") with
+        {
+            Platform = "qq-official", Segments = [new QuoteSegment("31"), new TextSegment("live official")]
+        });
+        if (!string.Concat(replies.Skip(4)).Contains("live official"))
+            throw new Exception("Official capture followed a quote instead of dumping the new message.");
     }
     finally { await plugin.OnUnload(); }
 }
@@ -511,7 +605,8 @@ static async Task OriginalLookupFailuresNeverShowQuotedCommand()
 }
 
 static IBotContext CreateContext(IQRawMessageApi? raw, IQMessageApi? forward, List<string>? replies = null,
-    Func<MessageReference, Task<MessageEvent?>>? readMessage = null, List<MessageEvent>? replyTargets = null)
+    Func<MessageReference, Task<MessageEvent?>>? readMessage = null, List<MessageEvent>? replyTargets = null,
+    Func<Task<SentMessage>>? sendReply = null)
 {
     var config = Proxy.Create<IConfigContext>((method, _) => method.Name == "Load"
         ? Activator.CreateInstance(method.GetGenericArguments()[0]) : throw new Exception("Unexpected config operation."));
@@ -524,7 +619,7 @@ static IBotContext CreateContext(IQRawMessageApi? raw, IQMessageApi? forward, Li
         if (replyTargets is not null) replyTargets.Add((MessageEvent)args[0]!);
         replies?.Add(args[1] is string text ? text
             : string.Concat(((IReadOnlyList<MessageSegment>)args[1]!).OfType<TextSegment>().Select(s => s.Text)));
-        return Task.FromResult(new SentMessage("sent"));
+        return sendReply?.Invoke() ?? Task.FromResult(new SentMessage("sent"));
     });
     return Proxy.Create<IBotContext>((method, _) => method.Name switch
     {
@@ -571,6 +666,24 @@ internal sealed class ForwardApi : IQMessageApi
     internal bool Reject { get; init; }
     internal QMessageScene ExpectedScene { get; init; } = QMessageScene.Group;
     internal Func<string, Task<QIncomingMessage?>>? ReadModel { get; init; }
+    public Task<(IReadOnlyList<QIncomingMessage> Messages, string? NextCursor)> GetHistoryMessagesAsync(
+        QMessageScene scene, string peerId, string? cursor = null, int limit = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (scene != ExpectedScene || peerId != "100") throw new Exception("Wrong history conversation.");
+        var end = int.Parse(cursor!);
+        IReadOnlyList<QIncomingMessage> messages = new[] { 90, 75, 42, 45, 45, 12, 40 }
+            .Where(id => id <= end && id > end - limit)
+            .Select(id => (QIncomingMessage)new QGroupMessage
+            {
+                MessageId = id.ToString(), PeerId = peerId, SenderId = "456",
+                Group = new QGroup { GroupId = peerId, GroupName = "fixture group" },
+                GroupMember = new QGroupMember { GroupId = peerId, UserId = "456" },
+                Segments = []
+            }).ToArray();
+        return Task.FromResult((messages, (string?)(end - limit).ToString()));
+    }
+
     public Task<QIncomingMessage?> GetMessageAsync(QMessageScene scene, string peerId, string messageId,
         CancellationToken cancellationToken = default)
     {
